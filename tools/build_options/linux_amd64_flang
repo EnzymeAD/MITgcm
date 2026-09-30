@@ -1,0 +1,126 @@
+#!/bin/bash
+#
+# Build options for LLVM flang (flang-new) with clang on Linux x86_64.
+#
+# Environment variables:
+#   FLANG_PREFIX : LLVM install/build tree providing flang, clang, ld.lld,
+#                  llvm-ar (default: $HOME/src/llvm-project/build)
+#   LTO=true     : compile to LLVM bitcode and link with full LTO via lld
+#   ENZYME_PREFIX: Enzyme install tree; when set (implies LTO), Enzyme runs
+#                  as an lld plugin over the whole program at link time
+#   ENZYME_PLUGIN: lld plugin to use instead of $ENZYME_PREFIX/lib/LLDEnzyme-*.so
+#
+# MPI builds use the mpif77/mpicc wrappers with OMPI_FC/MPICH_FC pointing to
+# flang (set below).
+
+FLANG_PREFIX=${FLANG_PREFIX:-$HOME/src/llvm-project/build}
+LLVM_BIN=$FLANG_PREFIX/bin
+
+if test "x$MPI" = xtrue ; then
+  export OMPI_FC=$LLVM_BIN/flang MPICH_FC=$LLVM_BIN/flang
+  export OMPI_F77=$LLVM_BIN/flang MPICH_F77=$LLVM_BIN/flang
+  export OMPI_CC=$LLVM_BIN/clang MPICH_CC=$LLVM_BIN/clang
+  CC=${CC:=mpicc}
+  FC=${FC:=mpif77}
+  F90C=${F90C:=mpif90}
+else
+  CC=$LLVM_BIN/clang
+  FC=$LLVM_BIN/flang
+  F90C=$LLVM_BIN/flang
+fi
+
+DEFINES='-DWORDLENGTH=4 -DNML_TERMINATOR'
+EXTENDED_SRC_FLAG='-ffixed-line-length=132'
+F90FIXEDFORMAT='-ffixed-form'
+GET_FC_VERSION="--version"
+OMPFLAG='-fopenmp'
+
+NOOPTFLAGS='-O0'
+NOOPTFILES=''
+
+CFLAGS='-O0'
+#- flang contracts to FMA by default; keep IEEE-reproducible results
+FFLAGS="$FFLAGS -fconvert=big-endian -fimplicit-none -ffp-contract=off"
+
+if test "x$IEEE" = x ; then     #- with optimisation:
+    FOPTIM='-O2'
+else
+  if test "x$DEVEL" = x ; then  #- no optimisation + IEEE :
+    FOPTIM='-O0'
+  else                          #- development/check options:
+    FOPTIM='-O0 -g'
+  fi
+fi
+
+if test "x$ENZYME_PREFIX" != x ; then
+  LTO=true
+fi
+
+if test "x$LTO" = xtrue ; then
+  #- whole program as bitcode, linked (and differentiated) by lld
+  FOPTIM="$FOPTIM -flto=full"
+  NOOPTFLAGS="$NOOPTFLAGS -flto=full"
+  CFLAGS="$CFLAGS -flto=full"
+  LIBS="$LIBS -flto=full -fuse-ld=lld"
+  AR=$LLVM_BIN/llvm-ar
+  RANLIB=$LLVM_BIN/llvm-ranlib
+fi
+
+if test "x$ENZYME_PREFIX" != x ; then
+  if test "x$ENZYME_PLUGIN" = x ; then
+    ENZYME_PLUGIN=`ls $ENZYME_PREFIX/lib/LLDEnzyme-*.so 2>/dev/null | head -n 1`
+  fi
+  if test ! -r "$ENZYME_PLUGIN" ; then
+    echo "no Enzyme lld plugin (ENZYME_PLUGIN or \$ENZYME_PREFIX/lib/LLDEnzyme-*.so), aborting"
+    exit 1
+  fi
+  #- enzyme.mod (pkg/enzyme) and the Fortran bindings library
+  FFLAGS="$FFLAGS -I$ENZYME_PREFIX/include/EnzymeFortran"
+  #- no memset/memcpy for array loops: flang's TBAA tags on them carry no
+  #  element type, so Enzyme cannot type them ("Cannot deduce type of memset")
+  FFLAGS="$FFLAGS -mllvm -disable-loop-idiom-all"
+  #- vectorize after Enzyme (in the LTO link), not before: Enzyme handles
+  #  vectorized loops and SLP vector code poorly
+  FFLAGS="$FFLAGS -fno-vectorize -fno-slp-vectorize"
+  LIBS="$LIBS -L$ENZYME_PREFIX/lib -Wl,-rpath,$ENZYME_PREFIX/lib -lEnzymeFortran"
+  #- genmake2 -enzyme: flags for linking the adjoint (make enz_adj) only.
+  #  lld parses -mllvm options before loading plugins: pass the plugin twice.
+  #  Nothing references the custom-rule registrations (pkg/enzyme), keep
+  #  them through LTO for Enzyme to read.
+  ENZYME_LDFLAGS="-Wl,--load-pass-plugin=$ENZYME_PLUGIN"
+  ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,-mllvm=-load=$ENZYME_PLUGIN"
+  ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,--undefined-glob=*__enzyme_register_*"
+  #- COMMON blocks are active through their declared shadows
+  #  (enzyme_shadow_table), any other global (flang runtime, constants) is
+  #  inactive.  -enzyme-global-activity is needed: MITgcm routines take
+  #  only (myTime, myIter, myThid) and work on COMMON blocks, and without
+  #  it Enzyme takes such calls (e.g. FORWARD_STEP) to be inactive.
+  ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,-mllvm=-enzyme-global-activity"
+  ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,-mllvm=-enzyme-globals-default-inactive"
+  ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,-mllvm=-disable-loop-idiom-all"
+  LLVM_DIS=$LLVM_BIN/llvm-dis
+  LLVM_NM=$LLVM_BIN/llvm-nm
+fi
+
+F90FLAGS=$FFLAGS
+F90OPTIM=$FOPTIM
+
+if [ -n "$MPI_HOME" -a -z "$MPI_INC_DIR" ]; then
+    MPI_INC_DIR="$MPI_HOME/include"
+fi
+if [ "x$MPI" = xtrue ] ; then
+   if [ -z "$MPI_INC_DIR" ] ; then
+      MPI_INC_DIR=`$CC -show 2>/dev/null | tr ' ' '\n' | grep '^-I' | head -n 1 | sed 's/^-I//'`
+   fi
+   if [ -z "$MPI_INC_DIR" ] ; then
+      MPI_INC_DIR=`pkg-config --cflags-only-I mpich 2>/dev/null | awk '{ print $1 }' | sed -e "s/-I//"`
+   fi
+   if [ -n "$MPI_INC_DIR" ] ; then
+      INCLUDES+=" -I$MPI_INC_DIR"
+      INCLUDEDIRS+=" $MPI_INC_DIR"
+      MPIINCLUDEDIR="$MPI_INC_DIR"
+   else
+      echo could not set MPI_INC_DIR, aborting
+      exit 1
+   fi
+fi
