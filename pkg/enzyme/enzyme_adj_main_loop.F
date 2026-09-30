@@ -46,12 +46,14 @@ C     d fc / d fc = 1 : seed the shadow of the cost function
       CALL ENZYME_SHADOW_SEED_RL( fc, 1. _d 0 )
 #endif
 
-      IF ( debugMode ) CALL ENZYME_SHADOWS_REPORT( 'seeded' )
+      IF ( debugMode )
+     &     CALL ENZYME_SHADOWS_REPORT( 'seeded' )
       CALL enzyme_autodiff( THE_MAIN_LOOP,
      &     enzyme_const, myTime,
      &     enzyme_const, myIter,
      &     enzyme_const, myThid )
-      IF ( debugMode ) CALL ENZYME_SHADOWS_REPORT( 'after reverse pass' )
+      IF ( debugMode )
+     &     CALL ENZYME_SHADOWS_REPORT( 'after reverse pass' )
 
 #ifdef ALLOW_COST
       _BEGIN_MASTER( myThid )
