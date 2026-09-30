@@ -23,6 +23,11 @@
  * ENZ_CKPT_REPORT prints what the schedule did.
  */
 
+/* Without Enzyme's checkpointing header (an Enzyme build without
+ * vc/llvm-checkpointing) this file is empty; ALLOW_ENZYME_CHECKPOINTING
+ * then cannot be used. */
+#if __has_include(<enzyme/checkpoint.h>)
+
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -84,3 +89,5 @@ void enz_ckpt_report_(void) {
           (long long)enz_ckpt_stats.max_slots,
           (unsigned long long)enz_ckpt_stats.max_bytes);
 }
+
+#endif /* __has_include(<enzyme/checkpoint.h>) */

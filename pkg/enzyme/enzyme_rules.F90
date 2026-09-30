@@ -65,9 +65,28 @@ module enzyme_rules
       integer :: thesimulationmode, dthesimulationmode
       integer :: myoptimiter, dmyoptimiter, mythid, dmythid
     end subroutine
+    subroutine cg2d(cg2d_b, cg2d_x, firstresidual, minresidualsq, &
+        lastresidual, numiters, nitermin, mythid)
+      real(8) :: cg2d_b(*), cg2d_x(*)
+      real(8) :: firstresidual, minresidualsq, lastresidual
+      integer :: numiters, nitermin, mythid
+    end subroutine
+
+    subroutine enz_cg2d_fwd(cg2d_b, dcg2d_b, cg2d_x, dcg2d_x,             &
+        firstresidual, dfirstresidual, minresidualsq, dminresidualsq,   &
+        lastresidual, dlastresidual, numiters, dnumiters,               &
+        nitermin, dnitermin, mythid, dmythid)
+      real(8) :: cg2d_b(*), dcg2d_b(*), cg2d_x(*), dcg2d_x(*)
+      real(8) :: firstresidual, dfirstresidual
+      real(8) :: minresidualsq, dminresidualsq
+      real(8) :: lastresidual, dlastresidual
+      integer :: numiters, dnumiters, nitermin, dnitermin
+      integer :: mythid, dmythid
+    end subroutine
   end interface
 
   procedure(enz_active_read_3d_rl_fwd) :: enz_active_read_3d_rl_rev
+  procedure(enz_cg2d_fwd) :: enz_cg2d_rev
   procedure(enz_active_write_3d_rl_fwd) :: enz_active_write_3d_rl_rev
 
   type :: rule_active_read_3d_rl
@@ -93,5 +112,14 @@ module enzyme_rules
 
   type(rule_active_write_3d_rl), public :: &
       f__enzyme_register_gradient_active_write_3d_rl
+
+  ! CG2D: the adjoint is a second solve with the same matrix (CG2D_MAD)
+  type :: rule_cg2d
+    procedure(cg2d), pointer, nopass :: primal => cg2d
+    procedure(enz_cg2d_fwd), pointer, nopass :: augmented => enz_cg2d_fwd
+    procedure(enz_cg2d_fwd), pointer, nopass :: reverse => enz_cg2d_rev
+  end type
+
+  type(rule_cg2d), public :: f__enzyme_register_gradient_cg2d
 
 end module enzyme_rules
