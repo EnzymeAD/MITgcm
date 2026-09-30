@@ -22,6 +22,7 @@ C     The whole time loop is differentiated in one call: Enzyme keeps
 C     every value it needs (no checkpointing yet).
 CEOP
       USE enzyme, ONLY: enzyme_autodiff, enzyme_const
+      USE enzyme_rules, ONLY: enzyme_strong_zero
       IMPLICIT NONE
 #include "SIZE.h"
 #include "EEPARAMS.h"
@@ -29,6 +30,7 @@ CEOP
 #ifdef ALLOW_COST
 # include "cost.h"
 #endif
+#include "ENZYME_RULES_TAPE.h"
 
 C     !INPUT/OUTPUT PARAMETERS:
       _RL     myTime
@@ -40,6 +42,7 @@ C     !LOCAL VARIABLES:
       CHARACTER*(MAX_LEN_MBUF) msgBuf
 
 #ifdef ALLOW_ADJOINT_RUN
+      enzTapeN = 0
       CALL ENZYME_SHADOWS_ZERO()
 #ifdef ALLOW_COST
 C     d fc / d fc = 1 : seed the shadow of the cost function
@@ -49,11 +52,19 @@ C     d fc / d fc = 1 : seed the shadow of the cost function
       IF ( debugMode )
      &     CALL ENZYME_SHADOWS_REPORT( 'seeded' )
       CALL enzyme_autodiff( THE_MAIN_LOOP,
+     &     enzyme_strong_zero,
      &     enzyme_const, myTime,
      &     enzyme_const, myIter,
      &     enzyme_const, myThid )
       IF ( debugMode )
      &     CALL ENZYME_SHADOWS_REPORT( 'after reverse pass' )
+C     every rule call of the forward pass had its reverse pass
+      IF ( enzTapeN .NE. 0 ) THEN
+        WRITE(msgBuf,'(A,I8,A)') ' ENZYME_ADJ_MAIN_LOOP: ', enzTapeN,
+     &       ' rule calls without reverse pass'
+        CALL PRINT_ERROR( msgBuf, myThid )
+        STOP 'ABNORMAL END: S/R ENZYME_ADJ_MAIN_LOOP'
+      ENDIF
 
 #ifdef ALLOW_COST
       _BEGIN_MASTER( myThid )
