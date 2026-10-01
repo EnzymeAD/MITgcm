@@ -101,10 +101,10 @@ if test "x$ENZYME_PREFIX" != x ; then
   #- genmake2 -enzyme: flags for linking the adjoint (make enz_adj) only.
   #  lld parses -mllvm options before loading plugins: pass the plugin twice.
   #  Nothing references the registrations of the directives (named
-  #  <symbol>.__enzyme_<kind>), keep them through LTO for Enzyme to read.
+  #  __enzyme_<kind>.<symbol>), keep them through LTO for Enzyme to read.
   ENZYME_LDFLAGS="-Wl,--load-pass-plugin=$ENZYME_PLUGIN"
   ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,-mllvm=-load=$ENZYME_PLUGIN"
-  ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,--undefined-glob=*.__enzyme_*"
+  ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,--undefined-glob=__enzyme_*"
   #- COMMON blocks are active through their declared shadows
   #  (!DIR$ ENZYME shadow, enzyme_shadow_directives), any other global
   #  (flang runtime, constants) is inactive.

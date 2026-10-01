@@ -6,7 +6,7 @@
 ! flang with -Xflang -load -Xflang FlangEnzymeDirectives-<v>.so (optfile
 ! linux_amd64_flang), turns each into the registration that Enzyme reads and
 ! removes at link time.  Nothing references the registrations; the link
-! keeps them through LTO with -Wl,--undefined-glob='*.__enzyme_*'.
+! keeps them through LTO with -Wl,--undefined-glob='__enzyme_*'.
 !
 ! The rule bodies are F77 routines (enzyme_rules_*.F) that follow Enzyme's
 ! argument convention: a shadow after every non-floating-point argument.
