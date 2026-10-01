@@ -3843,7 +3843,8 @@ cat >>$MAKEFILE <<EOF
 # (full LTO): the objects are the forward ones, and pkg/enzyme calls
 # Enzyme on THE_MAIN_LOOP.  The COMMON blocks get shadows from a table
 # generated from the (bitcode) objects, and the routines that the TAF flow
-# files declare passive are made inactive.
+# files declare passive are made inactive (by !DIR$ ENZYME directives in a
+# generated Fortran file).
 
 EXE_ENZ_ADJ = \$(EXECUTABLE)_enz_adj
 ENZYME_LDFLAGS = ${ENZYME_LDFLAGS}
@@ -3861,7 +3862,7 @@ enz_adj_exe_target:
 enzyme_shadow_table.c: \$(OBJFILES)
 	$BASH\$(TOOLSDIR)/enzyme_shadow_table \$(LLVM_DIS) \$(OBJFILES) > \$@
 
-enzyme_inactive_flow.c: \$(OBJFILES) \$(AD_FLOW_FILES)
+enzyme_inactive_flow.$FS90: \$(OBJFILES) \$(AD_FLOW_FILES)
 	$BASH\$(TOOLSDIR)/enzyme_inactive_from_flow \$(LLVM_NM) \$(AD_FLOW_FILES) \$(OBJFILES) > \$@
 
 \$(EXE_ENZ_ADJ): \$(SPECIAL_FILES) \$(F90_SRC_FILES) \$(F77_SRC_FILES) \$(C_SRC_FILES) \$(H_SRC_FILES) \$(OBJFILES) \$(EMBEDDED_FILES) enzyme_shadow_table.o enzyme_inactive_flow.o

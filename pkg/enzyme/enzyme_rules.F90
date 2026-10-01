@@ -1,10 +1,12 @@
 ! Registration of MITgcm's custom derivatives with Enzyme.
 !
-! Enzyme reads the static initializers of module variables whose names
-! contain __enzyme_register_gradient (primal, augmented forward, reverse)
-! at link time and then removes them. Nothing references them, so the
-! link needs -Wl,--undefined-glob=*__enzyme_register_* to keep them
-! through LTO dead-symbol elimination.
+! Each !DIR$ ENZYME custom_rule directive below names a routine and its
+! augmented forward and reverse passes.  flang resolves the names (the
+! interfaces below), and Enzyme's FlangEnzymeDirectives plugin, loaded into
+! flang with -Xflang -load -Xflang FlangEnzymeDirectives-<v>.so (optfile
+! linux_amd64_flang), turns each into the registration that Enzyme reads and
+! removes at link time.  Nothing references the registrations; the link
+! keeps them through LTO with -Wl,--undefined-glob='*.__enzyme_*'.
 !
 ! The rule bodies are F77 routines (enzyme_rules_*.F) that follow Enzyme's
 ! argument convention: a shadow after every non-floating-point argument.
@@ -89,37 +91,9 @@ module enzyme_rules
   procedure(enz_cg2d_fwd) :: enz_cg2d_rev
   procedure(enz_active_write_3d_rl_fwd) :: enz_active_write_3d_rl_rev
 
-  type :: rule_active_read_3d_rl
-    procedure(active_read_3d_rl), pointer, nopass :: primal => &
-        active_read_3d_rl
-    procedure(enz_active_read_3d_rl_fwd), pointer, nopass :: augmented => &
-        enz_active_read_3d_rl_fwd
-    procedure(enz_active_read_3d_rl_fwd), pointer, nopass :: reverse => &
-        enz_active_read_3d_rl_rev
-  end type
-
-  type(rule_active_read_3d_rl), public :: &
-      f__enzyme_register_gradient_active_read_3d_rl
-
-  type :: rule_active_write_3d_rl
-    procedure(active_write_3d_rl), pointer, nopass :: primal => &
-        active_write_3d_rl
-    procedure(enz_active_write_3d_rl_fwd), pointer, nopass :: augmented => &
-        enz_active_write_3d_rl_fwd
-    procedure(enz_active_write_3d_rl_fwd), pointer, nopass :: reverse => &
-        enz_active_write_3d_rl_rev
-  end type
-
-  type(rule_active_write_3d_rl), public :: &
-      f__enzyme_register_gradient_active_write_3d_rl
-
+  !dir$ enzyme custom_rule(active_read_3d_rl, augmented=enz_active_read_3d_rl_fwd, reverse=enz_active_read_3d_rl_rev)
+  !dir$ enzyme custom_rule(active_write_3d_rl, augmented=enz_active_write_3d_rl_fwd, reverse=enz_active_write_3d_rl_rev)
   ! CG2D: the adjoint is a second solve with the same matrix (CG2D_MAD)
-  type :: rule_cg2d
-    procedure(cg2d), pointer, nopass :: primal => cg2d
-    procedure(enz_cg2d_fwd), pointer, nopass :: augmented => enz_cg2d_fwd
-    procedure(enz_cg2d_fwd), pointer, nopass :: reverse => enz_cg2d_rev
-  end type
-
-  type(rule_cg2d), public :: f__enzyme_register_gradient_cg2d
+  !dir$ enzyme custom_rule(cg2d, augmented=enz_cg2d_fwd, reverse=enz_cg2d_rev)
 
 end module enzyme_rules

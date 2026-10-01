@@ -9,6 +9,8 @@
 #   ENZYME_PREFIX: Enzyme install tree; when set (implies LTO), Enzyme runs
 #                  as an lld plugin over the whole program at link time
 #   ENZYME_PLUGIN: lld plugin to use instead of $ENZYME_PREFIX/lib/LLDEnzyme-*.so
+#   ENZYME_FLANG_PLUGIN: flang plugin for the !DIR$ ENZYME directives
+#                  (default $ENZYME_PREFIX/lib/FlangEnzymeDirectives-*.so)
 #
 # MPI builds use the mpif77/mpicc wrappers with OMPI_FC/MPICH_FC pointing to
 # flang (set below).
@@ -74,6 +76,17 @@ if test "x$ENZYME_PREFIX" != x ; then
     echo "no Enzyme lld plugin (ENZYME_PLUGIN or \$ENZYME_PREFIX/lib/LLDEnzyme-*.so), aborting"
     exit 1
   fi
+  if test "x$ENZYME_FLANG_PLUGIN" = x ; then
+    ENZYME_FLANG_PLUGIN=`ls $ENZYME_PREFIX/lib/FlangEnzymeDirectives-*.so 2>/dev/null | head -n 1`
+  fi
+  if test ! -r "$ENZYME_FLANG_PLUGIN" ; then
+    echo "no Enzyme flang plugin (ENZYME_FLANG_PLUGIN or \$ENZYME_PREFIX/lib/FlangEnzymeDirectives-*.so), aborting"
+    exit 1
+  fi
+  #- !DIR$ ENZYME directives (pkg/enzyme/enzyme_rules.F90, the generated
+  #  enzyme_inactive_flow) become registrations for Enzyme in the link;
+  #  the plugin also records the Fortran types Enzyme cannot see in LLVM IR.
+  FFLAGS="$FFLAGS -Xflang -load -Xflang $ENZYME_FLANG_PLUGIN"
   #- enzyme.mod (pkg/enzyme) and the Fortran bindings library
   FFLAGS="$FFLAGS -I$ENZYME_PREFIX/include/EnzymeFortran"
   #- enzyme/checkpoint.h for pkg/enzyme/enzyme_ckpt.c
@@ -87,11 +100,11 @@ if test "x$ENZYME_PREFIX" != x ; then
   LIBS="$LIBS -L$ENZYME_PREFIX/lib -Wl,-rpath,$ENZYME_PREFIX/lib -lEnzymeFortran"
   #- genmake2 -enzyme: flags for linking the adjoint (make enz_adj) only.
   #  lld parses -mllvm options before loading plugins: pass the plugin twice.
-  #  Nothing references the custom-rule registrations (pkg/enzyme), keep
-  #  them through LTO for Enzyme to read.
+  #  Nothing references the registrations of the directives (named
+  #  <symbol>.__enzyme_<kind>), keep them through LTO for Enzyme to read.
   ENZYME_LDFLAGS="-Wl,--load-pass-plugin=$ENZYME_PLUGIN"
   ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,-mllvm=-load=$ENZYME_PLUGIN"
-  ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,--undefined-glob=*__enzyme_register_*"
+  ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,--undefined-glob=*.__enzyme_*"
   #- COMMON blocks are active through their declared shadows
   #  (enzyme_shadow_table), any other global (flang runtime, constants) is
   #  inactive.  -enzyme-global-activity is needed: MITgcm routines take
