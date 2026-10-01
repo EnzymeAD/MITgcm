@@ -76,6 +76,8 @@ if test "x$ENZYME_PREFIX" != x ; then
   fi
   #- enzyme.mod (pkg/enzyme) and the Fortran bindings library
   FFLAGS="$FFLAGS -I$ENZYME_PREFIX/include/EnzymeFortran"
+  #- enzyme/checkpoint.h for pkg/enzyme/enzyme_ckpt.c
+  CFLAGS="$CFLAGS -I$ENZYME_PREFIX/include -Xclang -disable-O0-optnone"
   #- no memset/memcpy for array loops: flang's TBAA tags on them carry no
   #  element type, so Enzyme cannot type them ("Cannot deduce type of memset")
   FFLAGS="$FFLAGS -mllvm -disable-loop-idiom-all"

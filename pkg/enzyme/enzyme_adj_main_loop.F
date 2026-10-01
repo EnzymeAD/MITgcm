@@ -1,6 +1,7 @@
 #include "PACKAGES_CONFIG.h"
 #include "CPP_OPTIONS.h"
 #include "AD_CONFIG.h"
+#include "ENZYME_OPTIONS.h"
 
 CBOP
 C     !ROUTINE: ENZYME_ADJ_MAIN_LOOP
@@ -43,6 +44,9 @@ C     !LOCAL VARIABLES:
 
 #ifdef ALLOW_ADJOINT_RUN
       enzTapeN = 0
+#ifdef ALLOW_ENZYME_CHECKPOINTING
+      CALL ENZ_CKPT_SETUP()
+#endif
       CALL ENZYME_SHADOWS_ZERO()
 #ifdef ALLOW_COST
 C     d fc / d fc = 1 : seed the shadow of the cost function
@@ -58,6 +62,9 @@ C     d fc / d fc = 1 : seed the shadow of the cost function
      &     enzyme_const, myThid )
       IF ( debugMode )
      &     CALL ENZYME_SHADOWS_REPORT( 'after reverse pass' )
+#ifdef ALLOW_ENZYME_CHECKPOINTING
+      CALL ENZ_CKPT_REPORT()
+#endif
 C     every rule call of the forward pass had its reverse pass
       IF ( enzTapeN .NE. 0 ) THEN
         WRITE(msgBuf,'(A,I8,A)') ' ENZYME_ADJ_MAIN_LOOP: ', enzTapeN,
