@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
 #
-# Generate the C source that gives every Fortran COMMON block of an LTO
-# (LLVM bitcode) build a shadow for Enzyme, and the runtime helpers that
-# zero and seed the shadows.
+# Find the Fortran COMMON blocks of an LTO (LLVM bitcode) build that get
+# shadows for Enzyme, and generate the C runtime helpers that zero, seed and
+# report the shadows.
 #
 # Usage: enzyme_shadow_table LLVM_DIS OBJECT... > enzyme_shadow_table.c
 #
 # flang emits a COMMON block /name/ as `@name_ = common [local_unnamed_addr]
-# global [N x i8]`.
-# Its shadow must have the same type, so it is declared
-# `char enzyme_shadow_name_[N]`,
-# with N the largest size over all objects (the size of the linked block).
-#
-# The table __enzyme_shadow_globals is read and removed by Enzyme's
-# preprocessing at link time (branch vc/declared-shadow-globals); the
-# second table enzyme_mitgcm_blocks stays for the runtime helpers.
+# global [N x i8]`.  The blocks with shadows and their sizes N (the largest
+# over all objects, the size of the linked block) go to
+# enzyme_shadow_table.list, from which tools/enzyme_shadow_directives
+# generates the Fortran shadow blocks /enzyme_shadow_name/ and the
+# !DIR$ ENZYME shadow directives that pair them with the blocks.  The helpers
+# here refer to the shadows as enzyme_shadow_name_.
 
 set -e
 LLVM_DIS=$1
@@ -48,17 +46,11 @@ cat <<EOF
 
 EOF
 
+# the blocks, and their shadows (enzyme_shadow_directives.f90)
 while read name size ; do
   echo "extern char ${name}[${size}];"
-  echo "char enzyme_shadow_${name}[${size}] __attribute__((aligned(64)));"
+  echo "extern char enzyme_shadow_${name}[${size}];"
 done < enzyme_shadow_table.list
-
-echo
-echo "__attribute__((used)) void *__enzyme_shadow_globals[][2] = {"
-while read name size ; do
-  echo "  {${name}, enzyme_shadow_${name}},"
-done < enzyme_shadow_table.list
-echo "};"
 
 cat <<EOF
 

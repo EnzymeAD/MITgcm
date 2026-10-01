@@ -106,8 +106,9 @@ if test "x$ENZYME_PREFIX" != x ; then
   ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,-mllvm=-load=$ENZYME_PLUGIN"
   ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,--undefined-glob=*.__enzyme_*"
   #- COMMON blocks are active through their declared shadows
-  #  (enzyme_shadow_table), any other global (flang runtime, constants) is
-  #  inactive.  -enzyme-global-activity is needed: MITgcm routines take
+  #  (!DIR$ ENZYME shadow, enzyme_shadow_directives), any other global
+  #  (flang runtime, constants) is inactive.
+  #  -enzyme-global-activity is needed: MITgcm routines take
   #  only (myTime, myIter, myThid) and work on COMMON blocks, and without
   #  it Enzyme takes such calls (e.g. FORWARD_STEP) to be inactive.
   ENZYME_LDFLAGS="$ENZYME_LDFLAGS -Wl,-mllvm=-enzyme-global-activity"

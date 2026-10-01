@@ -12,9 +12,11 @@ C     Adjoint run with Enzyme: reverse-mode derivative of THE_MAIN_LOOP
 C     with respect to the controls, for the cost fc.
 C
 C     The model state lives in COMMON blocks.  Their shadows are the
-C     arrays in the build-generated enzyme_shadow_table.c (from
-C     tools/enzyme_shadow_table), which also provides the helpers that
-C     zero and seed them.  The controls enter through ACTIVE_READ_3D_RL,
+C     COMMON blocks /enzyme_shadow_*/ of the build-generated
+C     enzyme_shadow_directives (tools/enzyme_shadow_directives), paired
+C     with them by !DIR$ ENZYME shadow directives; the generated
+C     enzyme_shadow_table.c provides the helpers that zero and seed
+C     them.  The controls enter through ACTIVE_READ_3D_RL,
 C     whose custom reverse rule (enzyme_rules_active.F) writes their
 C     adjoints to the adxx_* files, as with TAF and Tapenade.  CTRL_PACK
 C     then packs the gradient as usual.
