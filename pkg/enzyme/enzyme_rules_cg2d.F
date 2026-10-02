@@ -91,7 +91,7 @@ CEOP
      U     numIters, nIterMin,
      I     myThid )
 #if (defined ALLOW_AUTODIFF && (defined NONLIN_FRSURF || defined ALLOW_DEPTH_CONTROL))
-C     the solution (CG2D exchanges it) for the matrix adjoint, as CG2D_STORE
+C     the solution for the matrix adjoint, as CG2D_STORE
       IF ( cg2dFullAdjoint ) CALL ENZ_TAPE_PUSH_BYTES( cg2d_x,
      &     (sNx+2*OLx)*(sNy+2*OLy)*nSx*nSy*(STORAGE_SIZE(cg2d_x)/8) )
 #endif
@@ -175,8 +175,12 @@ C     solution of the forward solve and adjoint of the matrix coefficients
       sTol  = cg2dTolerance_sq
 #if (defined ALLOW_AUTODIFF && (defined NONLIN_FRSURF || defined ALLOW_DEPTH_CONTROL))
       nA = (sNx+2*OLx)*(sNy+2*OLy)*nSx*nSy
-      IF ( cg2dFullAdjoint )
-     &     CALL ENZ_TAPE_POP_BYTES( fwdX, nA*(STORAGE_SIZE(fwdX)/8) )
+      IF ( cg2dFullAdjoint ) THEN
+       CALL ENZ_TAPE_POP_BYTES( fwdX, nA*(STORAGE_SIZE(fwdX)/8) )
+C     CG2D leaves the overlaps of its solution stale (SOLVE_FOR_PRESSURE
+C     exchanges it after the call); the matrix adjoint needs them
+       CALL EXCH_XY_RL( fwdX, myThid )
+      ENDIF
 #endif
       CALL ENZ_CG2D_TAPE( .FALSE. )
 
