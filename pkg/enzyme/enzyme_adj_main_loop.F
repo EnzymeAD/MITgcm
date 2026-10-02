@@ -49,8 +49,15 @@ C     !LOCAL VARIABLES:
 #endif
       CALL ENZYME_SHADOWS_ZERO()
 #ifdef ALLOW_COST
-C     d fc / d fc = 1 : seed the shadow of the cost function
-      CALL ENZYME_SHADOW_SEED_RL( fc, 1. _d 0 )
+C     d fc / d fc = 1 : seed the shadow of the cost function. fc is the
+C     global sum of the tile costs (MPI_Allreduce), replicated on every
+C     process, and Enzyme differentiates that sum: seed one copy only, or
+C     the gradient would be counted once per process.
+      IF ( myProcId .EQ. 0 ) THEN
+        CALL ENZYME_SHADOW_SEED_RL( fc, 1. _d 0 )
+      ELSE
+        CALL ENZYME_SHADOW_SEED_RL( fc, 0. _d 0 )
+      ENDIF
 #endif
 
       IF ( debugMode )
