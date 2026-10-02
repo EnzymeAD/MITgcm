@@ -1,13 +1,17 @@
-#include "CPP_OPTIONS.h"
+#include "ENZYME_OPTIONS.h"
 
 C     Custom reverse-mode rule for the 2-D pressure solver CG2D,
 C     registered with Enzyme in enzyme_rules.F90: as TAF's CG2D_MAD,
 C     the adjoint of the solve x = A^-1 b is a second solve with the
 C     (self-adjoint) matrix A, db += A^-1 dx, dx = 0, instead of the
 C     derivative of the CG iterations.  As in TAF (pkg/autodiff/
-C     cg2d.flow), the matrix is not active.  It changes from step to
-C     step (NONLIN_FRSURF), so the augmented forward pass tapes it
-C     (enzyme_tape.c) and the reverse pass solves with it.
+C     cg2d.flow), the matrix is not active unless cg2dFullAdjoint: then,
+C     as CG2D_MAD, the reverse pass adds the adjoint of the matrix
+C     coefficients aW2d, aS2d, aC2d (to the shadow of COMMON /CG2D_I_RS/)
+C     and the preconditioner keeps a zero adjoint.  The matrix changes
+C     from step to step (NONLIN_FRSURF), so the augmented forward pass
+C     tapes it, and with cg2dFullAdjoint the solution, (enzyme_tape.c)
+C     and the reverse pass solves with it.
 C
 C     Calling convention of Enzyme custom rules: every argument is
 C     followed by its shadow (see enzyme_rules_active.F).
@@ -67,6 +71,9 @@ CEOP
       IMPLICIT NONE
 #include "SIZE.h"
 #include "EEPARAMS.h"
+#ifdef ALLOW_AUTODIFF
+# include "AUTODIFF_PARAMS.h"
+#endif
       _RL  cg2d_b (1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
       _RL  dcg2d_b(1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
       _RL  cg2d_x (1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
@@ -83,6 +90,11 @@ CEOP
      O     firstResidual, minResidualSq, lastResidual,
      U     numIters, nIterMin,
      I     myThid )
+#if (defined ALLOW_AUTODIFF && (defined NONLIN_FRSURF || defined ALLOW_DEPTH_CONTROL))
+C     the solution (CG2D exchanges it) for the matrix adjoint, as CG2D_STORE
+      IF ( cg2dFullAdjoint ) CALL ENZ_TAPE_PUSH_BYTES( cg2d_x,
+     &     (sNx+2*OLx)*(sNy+2*OLy)*nSx*nSy*(STORAGE_SIZE(cg2d_x)/8) )
+#endif
 
       RETURN
       END
@@ -106,6 +118,9 @@ CEOP
 #include "EEPARAMS.h"
 #include "PARAMS.h"
 #include "CG2D.h"
+#ifdef ALLOW_AUTODIFF
+# include "AUTODIFF_PARAMS.h"
+#endif
       _RL  cg2d_b (1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
       _RL  dcg2d_b(1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
       _RL  cg2d_x (1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
@@ -130,6 +145,15 @@ C     right-hand side and solution of the adjoint solve
       _RL  res1, resMin, resLast
       INTEGER nIt, nMin
       INTEGER i, j, bi, bj
+#if (defined ALLOW_AUTODIFF && (defined NONLIN_FRSURF || defined ALLOW_DEPTH_CONTROL))
+C     solution of the forward solve and adjoint of the matrix coefficients
+      _RL  fwdX(1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
+      _RL  aW2d_ad(1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
+      _RL  aS2d_ad(1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
+      _RL  aC2d_ad(1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
+      _RL  recip_cg2dNorm
+      INTEGER nA
+#endif
 
       DO bj = 1, nSy
        DO bi = 1, nSx
@@ -149,6 +173,11 @@ C     right-hand side and solution of the adjoint solve
       ENDDO
       sNorm = cg2dNorm
       sTol  = cg2dTolerance_sq
+#if (defined ALLOW_AUTODIFF && (defined NONLIN_FRSURF || defined ALLOW_DEPTH_CONTROL))
+      nA = (sNx+2*OLx)*(sNy+2*OLy)*nSx*nSy
+      IF ( cg2dFullAdjoint )
+     &     CALL ENZ_TAPE_POP_BYTES( fwdX, nA*(STORAGE_SIZE(fwdX)/8) )
+#endif
       CALL ENZ_CG2D_TAPE( .FALSE. )
 
 C     as SOLVE_FOR_PRESSURE sets them for the forward solve
@@ -159,6 +188,45 @@ C     as SOLVE_FOR_PRESSURE sets them for the forward solve
      O     res1, resMin, resLast,
      U     nIt, nMin,
      I     myThid )
+
+#if (defined ALLOW_AUTODIFF && (defined NONLIN_FRSURF || defined ALLOW_DEPTH_CONTROL))
+      IF ( cg2dFullAdjoint ) THEN
+C     as CG2D_MAD: adjoint of the matrix of the forward solve, with the
+C     adjoint of the right-hand side, sol, and the forward solution
+       IF ( STORAGE_SIZE(aW2d) .NE. STORAGE_SIZE(fwdX) )
+     &   STOP 'ENZ_CG2D_REV: cg2dFullAdjoint needs _RS = _RL'
+       recip_cg2dNorm = 1. _d 0
+       IF ( cg2dNorm .NE. 0. _d 0 ) recip_cg2dNorm = 1. _d 0 / cg2dNorm
+       DO bj = 1, nSy
+        DO bi = 1, nSx
+         DO j = 1-OLy, sNy+OLy
+          DO i = 1-OLx, sNx+OLx
+           aW2d_ad(i,j,bi,bj) = 0. _d 0
+           aS2d_ad(i,j,bi,bj) = 0. _d 0
+           aC2d_ad(i,j,bi,bj) = 0. _d 0
+          ENDDO
+         ENDDO
+         DO j = 1, sNy
+          DO i = 1, sNx
+           aC2d_ad(i,j,bi,bj) = aC2d_ad(i,j,bi,bj)
+     &          - sol(i,j,bi,bj) * fwdX(i,j,bi,bj) * recip_cg2dNorm
+           aW2d_ad(i,  j,bi,bj) = aW2d_ad(i,j,bi,bj)
+     &          - sol(i,j,bi,bj) * fwdX(i-1,j,bi,bj) * recip_cg2dNorm
+           aW2d_ad(i+1,j,bi,bj) = aW2d_ad(i+1,j,bi,bj)
+     &          - sol(i,j,bi,bj) * fwdX(i+1,j,bi,bj) * recip_cg2dNorm
+           aS2d_ad(i,j,  bi,bj) = aS2d_ad(i,j,bi,bj)
+     &          - sol(i,j,bi,bj) * fwdX(i,j-1,bi,bj) * recip_cg2dNorm
+           aS2d_ad(i,j+1,bi,bj) = aS2d_ad(i,j+1,bi,bj)
+     &          - sol(i,j,bi,bj) * fwdX(i,j+1,bi,bj) * recip_cg2dNorm
+          ENDDO
+         ENDDO
+        ENDDO
+       ENDDO
+       CALL ENZYME_SHADOW_ADD_RL( aW2d, nA, aW2d_ad )
+       CALL ENZYME_SHADOW_ADD_RL( aS2d, nA, aS2d_ad )
+       CALL ENZYME_SHADOW_ADD_RL( aC2d, nA, aC2d_ad )
+      ENDIF
+#endif
 
       DO bj = 1, nSy
        DO bi = 1, nSx

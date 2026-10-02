@@ -135,4 +135,17 @@ void enzyme_shadow_get_rl_(double *var, int *n, double *out) {
   for (int i = 0; i < *n; i++)
     out[i] = s ? s[i] : 0.0;
 }
+
+/* CALL ENZYME_SHADOW_ADD_RL( var, n, in ): shadow of var(1:n) += in(1:n),
+ * for custom rules that add to the adjoint of COMMON-block variables. */
+void enzyme_shadow_add_rl_(double *var, int *n, double *in) {
+  double *s = (double *)enzyme_mitgcm_shadow_of((const char *)var);
+  if (!s) {
+    fprintf(stderr, "ENZYME_SHADOW_ADD_RL: %p is in no COMMON block with a "
+                    "shadow\n", (void *)var);
+    return;
+  }
+  for (int i = 0; i < *n; i++)
+    s[i] += in[i];
+}
 EOF
