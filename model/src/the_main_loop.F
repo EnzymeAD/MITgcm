@@ -645,6 +645,14 @@ C     as FORWARD_STEP of the last step leaves them
       myIter = nIter0 + nTimeSteps
       myTime = startTime + deltaTClock*nTimeSteps
 #   else
+#    ifdef ALLOW_TAPENADE_BINOMIAL
+C--   Tapenade: binomial checkpointing of the time loop with TAP_NSNAPS
+C     snapshots (a CPP constant, default 2)
+#     ifndef TAP_NSNAPS
+#      define TAP_NSNAPS 2
+#     endif
+C$AD BINOMIAL-CKP nTimeSteps+1 TAP_NSNAPS 1
+#    endif
       DO iloop = 1, nTimeSteps
 #   endif
 
