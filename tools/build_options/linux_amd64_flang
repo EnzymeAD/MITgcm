@@ -104,6 +104,13 @@ if test "x$ENZYME_PREFIX" != x ; then
   LLVM_NM=$LLVM_BIN/llvm-nm
 fi
 
+#- NetCDF (pkg/mnc, pkg/profiles): genmake2 adds -lnetcdf(f) itself
+if test "x$NETCDF_ROOT" != x ; then
+  INCLUDES="$INCLUDES -I$NETCDF_ROOT/include"
+  INCLUDEDIRS="$INCLUDEDIRS $NETCDF_ROOT/include"
+  LIBS="$LIBS -L$NETCDF_ROOT/lib -Wl,-rpath,$NETCDF_ROOT/lib"
+fi
+
 F90FLAGS=$FFLAGS
 F90OPTIM=$FOPTIM
 
