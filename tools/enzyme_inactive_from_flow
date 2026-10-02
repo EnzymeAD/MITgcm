@@ -52,7 +52,8 @@ comm -12 $TMP.passive $TMP.defined |
 # API (pkg/mnc, pkg/profiles), whose calls are file I/O
 "$LLVM_NM" --undefined-only $objs 2>/dev/null | awk '{ print $NF }' |
   sort -u | comm -23 - $TMP.defined |
-  grep -E "${ENZYME_INACTIVE_EXTERN:-^nf_|^nf90_}" >> $TMP.list || true
+  grep -E "${ENZYME_INACTIVE_EXTERN:-^nf_|^nf90_}" > $TMP.extern || true
+cat $TMP.extern >> $TMP.list
 sort -u -o $TMP.list $TMP.list
 rm -f $TMP.passive $TMP.defined
 
@@ -66,4 +67,9 @@ while read f ; do
   echo "extern void ${f}(void);"
   echo "__attribute__((used)) void *__enzyme_inactivefn_${f} = (void *)${f};"
   echo "__attribute__((used)) void *__enzyme_nofree_${f} = (void *)${f};"
+  # library routines hand no allocation back to their callers
+  if grep -q -x "$f" $TMP.extern ; then
+    echo "__attribute__((used)) void *__enzyme_no_escaping_allocation_${f} = (void *)${f};"
+  fi
 done < $TMP.list
+rm -f $TMP.list $TMP.extern
