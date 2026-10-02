@@ -24,7 +24,7 @@ C     == Global variables ==
 #include "PARAMS.h"
 #include "GRID.h"
 #ifdef ALLOW_CTRL
-# ifndef ALLOW_AUTODIFF
+# if (!defined ALLOW_AUTODIFF || defined ALLOW_ENZYME)
 #  include "CTRL_SIZE.h"
 #  include "CTRL.h"
 # endif
@@ -121,7 +121,8 @@ cgg    Need to solve for iobcs would have been.
        igg   = int(gg)
        iobcs = irec - igg*nobcs
 
-#ifdef ALLOW_AUTODIFF
+C     (with Enzyme the mask is passive: read it plainly)
+#if (defined ALLOW_AUTODIFF && !defined ALLOW_ENZYME)
        CALL ACTIVE_READ_XZ( 'maskobcss', maskxz, iobcs,
      &                      doglobalread, ladinit, 0,
      &                      myThid, dummy )
