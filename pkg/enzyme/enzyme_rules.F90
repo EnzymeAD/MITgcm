@@ -1,3 +1,4 @@
+#include "PACKAGES_CONFIG.h"
 ! Registration of MITgcm's custom derivatives with Enzyme.
 !
 ! Enzyme reads the static initializers of module variables whose names
@@ -163,10 +164,52 @@ module enzyme_rules
       integer :: thesimulationmode, dthesimulationmode
       integer :: myoptimiter, dmyoptimiter, mythid, dmythid
     end subroutine
+#ifdef ALLOW_PROFILES
+    subroutine active_read_profile(active_num_file, nactive_var, active_var, &
+        active_varnum, irec, ladinit, myoptimiter, bi, bj, mythid, dummy)
+      integer :: active_num_file, nactive_var, active_varnum, irec
+      real(8) :: active_var(*), dummy
+      logical :: ladinit
+      integer :: myoptimiter, bi, bj, mythid
+    end subroutine
+
+    subroutine enz_active_read_profile_fwd(active_num_file, dactive_num_file, &
+        nactive_var, dnactive_var, active_var, dactive_var, active_varnum,   &
+        dactive_varnum, irec, direc, ladinit, dladinit, myoptimiter,         &
+        dmyoptimiter, bi, dbi, bj, dbj, mythid, dmythid, dummy, ddummy)
+      integer :: active_num_file, dactive_num_file, nactive_var, dnactive_var
+      real(8) :: active_var(*), dactive_var(*), dummy, ddummy
+      integer :: active_varnum, dactive_varnum, irec, direc
+      logical :: ladinit, dladinit
+      integer :: myoptimiter, dmyoptimiter, bi, dbi, bj, dbj, mythid, dmythid
+    end subroutine
+
+    subroutine active_write_profile(active_num_file, nactive_var, active_var, &
+        active_varnum, irec, myoptimiter, bi, bj, mythid, dummy)
+      integer :: active_num_file, nactive_var, active_varnum, irec
+      real(8) :: active_var(*), dummy
+      integer :: myoptimiter, bi, bj, mythid
+    end subroutine
+
+    subroutine enz_active_write_profile_fwd(active_num_file,              &
+        dactive_num_file, nactive_var, dnactive_var, active_var,          &
+        dactive_var, active_varnum, dactive_varnum, irec, direc,          &
+        myoptimiter, dmyoptimiter, bi, dbi, bj, dbj, mythid, dmythid,     &
+        dummy, ddummy)
+      integer :: active_num_file, dactive_num_file, nactive_var, dnactive_var
+      real(8) :: active_var(*), dactive_var(*), dummy, ddummy
+      integer :: active_varnum, dactive_varnum, irec, direc
+      integer :: myoptimiter, dmyoptimiter, bi, dbi, bj, dbj, mythid, dmythid
+    end subroutine
+#endif
   end interface
 
   procedure(enz_active_read_3d_rl_fwd) :: enz_active_read_3d_rl_rev
   procedure(enz_cg2d_fwd) :: enz_cg2d_rev
+#ifdef ALLOW_PROFILES
+  procedure(enz_active_read_profile_fwd) :: enz_active_read_profile_rev
+  procedure(enz_active_write_profile_fwd) :: enz_active_write_profile_rev
+#endif
   procedure(enz_active_read_xz_rl_fwd) :: enz_active_read_xz_rl_rev
   procedure(enz_active_write_xz_rl_fwd) :: enz_active_write_xz_rl_rev
   procedure(enz_active_read_yz_rl_fwd) :: enz_active_read_yz_rl_rev
@@ -254,5 +297,31 @@ module enzyme_rules
   type(rule_active_write_yz_rl), public :: &
       f__enzyme_register_gradient_active_write_yz_rl
 
+#ifdef ALLOW_PROFILES
+  ! pkg/profiles active I/O (pkg/enzyme/enzyme_rules_profiles.F)
+  type :: rule_active_read_profile
+    procedure(active_read_profile), pointer, nopass :: primal => &
+        active_read_profile
+    procedure(enz_active_read_profile_fwd), pointer, nopass :: augmented => &
+        enz_active_read_profile_fwd
+    procedure(enz_active_read_profile_fwd), pointer, nopass :: reverse => &
+        enz_active_read_profile_rev
+  end type
+
+  type(rule_active_read_profile), public :: &
+      f__enzyme_register_gradient_active_read_profile
+
+  type :: rule_active_write_profile
+    procedure(active_write_profile), pointer, nopass :: primal => &
+        active_write_profile
+    procedure(enz_active_write_profile_fwd), pointer, nopass :: augmented => &
+        enz_active_write_profile_fwd
+    procedure(enz_active_write_profile_fwd), pointer, nopass :: reverse => &
+        enz_active_write_profile_rev
+  end type
+
+  type(rule_active_write_profile), public :: &
+      f__enzyme_register_gradient_active_write_profile
+#endif
 
 end module enzyme_rules
