@@ -270,3 +270,377 @@ C     the arguments as they were at the forward call
 
       RETURN
       END
+
+CBOP
+C     !ROUTINE: ENZ_ACTIVE_READ_XZ_RL_FWD
+C     !INTERFACE:
+      SUBROUTINE ENZ_ACTIVE_READ_XZ_RL_FWD(
+     &     activeVar_file, dactiveVar_file,
+     &     active_var, dactive_var,
+     &     globalFile, dglobalFile,
+     &     useCurrentDir, duseCurrentDir,
+     &     lAdInit, dlAdInit,
+     &     iRec, diRec,
+     &     myNr, dmyNr,
+     &     theSimulationMode, dtheSimulationMode,
+     &     myOptimIter, dmyOptimIter,
+     &     myThid, dmyThid )
+C     !DESCRIPTION:
+C     Augmented forward pass of ACTIVE_READ_XZ_RL: the plain read.
+C     With lAdInit it also creates the zeroed adjoint file ("ad"
+C     prefix) that the reverse pass accumulates into.
+CEOP
+      IMPLICIT NONE
+#include "SIZE.h"
+#include "EEPARAMS.h"
+      CHARACTER*(*) activeVar_file, dactiveVar_file
+      INTEGER myNr, dmyNr
+      _RL     active_var(*), dactive_var(*)
+      LOGICAL globalFile, dglobalFile
+      LOGICAL useCurrentDir, duseCurrentDir
+      LOGICAL lAdInit, dlAdInit
+      INTEGER iRec, diRec
+      INTEGER theSimulationMode, dtheSimulationMode
+      INTEGER myOptimIter, dmyOptimIter
+      INTEGER myThid, dmyThid
+
+      CALL ACTIVE_READ_XZ_RL(
+     &     activeVar_file, active_var, globalFile,
+     &     useCurrentDir, lAdInit, iRec, myNr,
+     &     theSimulationMode, myOptimIter, myThid )
+      CALL ENZ_TAPE_PUSH(
+     &     activeVar_file, iRec, myNr, theSimulationMode, myOptimIter,
+     &     globalFile, useCurrentDir, lAdInit, myThid )
+
+      RETURN
+      END
+
+CBOP
+C     !ROUTINE: ENZ_ACTIVE_READ_XZ_RL_REV
+C     !INTERFACE:
+      SUBROUTINE ENZ_ACTIVE_READ_XZ_RL_REV(
+     &     activeVar_file, dactiveVar_file,
+     &     active_var, dactive_var,
+     &     globalFile, dglobalFile,
+     &     useCurrentDir, duseCurrentDir,
+     &     lAdInit, dlAdInit,
+     &     iRec, diRec,
+     &     myNr, dmyNr,
+     &     theSimulationMode, dtheSimulationMode,
+     &     myOptimIter, dmyOptimIter,
+     &     myThid, dmyThid )
+C     !DESCRIPTION:
+C     Reverse pass of ACTIVE_READ_XZ_RL: add the adjoint of active_var
+C     to the adjoint file and zero it (as TAF's adactive_read_*).
+CEOP
+      IMPLICIT NONE
+#include "SIZE.h"
+#include "EEPARAMS.h"
+      CHARACTER*(*) activeVar_file, dactiveVar_file
+      INTEGER myNr, dmyNr
+      _RL     active_var(*), dactive_var(*)
+      LOGICAL globalFile, dglobalFile
+      LOGICAL useCurrentDir, duseCurrentDir
+      LOGICAL lAdInit, dlAdInit
+      INTEGER iRec, diRec
+      INTEGER theSimulationMode, dtheSimulationMode
+      INTEGER myOptimIter, dmyOptimIter
+      INTEGER myThid, dmyThid
+
+C     the arguments as they were at the forward call
+      CHARACTER*(MAX_LEN_FNAM) tFile
+      INTEGER tRec, tNr, tMode, tOptimIter
+      LOGICAL tGlobal, tCurrentDir, tAdInit
+      CHARACTER*(2) adpref
+      CHARACTER*(MAX_LEN_FNAM) adfname
+
+      CALL ENZ_TAPE_POP(
+     &     tFile, tRec, tNr, tMode, tOptimIter,
+     &     tGlobal, tCurrentDir, tAdInit, myThid )
+      adpref = 'ad'
+      CALL ADD_PREFIX( adpref, tFile, adfname )
+      CALL ACTIVE_READ_XZ_RL(
+     &     adfname, dactive_var, tGlobal,
+     &     tCurrentDir, tAdInit, tRec, tNr,
+     &     REVERSE_SIMULATION, tOptimIter, myThid )
+
+      RETURN
+      END
+
+CBOP
+C     !ROUTINE: ENZ_ACTIVE_WRITE_XZ_RL_FWD
+C     !INTERFACE:
+      SUBROUTINE ENZ_ACTIVE_WRITE_XZ_RL_FWD(
+     &     activeVar_file, dactiveVar_file,
+     &     active_var, dactive_var,
+     &     globalFile, dglobalFile,
+     &     useCurrentDir, duseCurrentDir,
+     &     iRec, diRec,
+     &     myNr, dmyNr,
+     &     theSimulationMode, dtheSimulationMode,
+     &     myOptimIter, dmyOptimIter,
+     &     myThid, dmyThid )
+C     !DESCRIPTION:
+C     Augmented forward pass of ACTIVE_WRITE_XZ_RL: the plain write.
+CEOP
+      IMPLICIT NONE
+#include "SIZE.h"
+#include "EEPARAMS.h"
+      CHARACTER*(*) activeVar_file, dactiveVar_file
+      INTEGER myNr, dmyNr
+      _RL     active_var(*), dactive_var(*)
+      LOGICAL globalFile, dglobalFile
+      LOGICAL useCurrentDir, duseCurrentDir
+      INTEGER iRec, diRec
+      INTEGER theSimulationMode, dtheSimulationMode
+      INTEGER myOptimIter, dmyOptimIter
+      INTEGER myThid, dmyThid
+
+      CALL ACTIVE_WRITE_XZ_RL(
+     &     activeVar_file, active_var, globalFile,
+     &     useCurrentDir, iRec, myNr,
+     &     theSimulationMode, myOptimIter, myThid )
+      CALL ENZ_TAPE_PUSH(
+     &     activeVar_file, iRec, myNr, theSimulationMode, myOptimIter,
+     &     globalFile, useCurrentDir, .FALSE., myThid )
+
+      RETURN
+      END
+
+CBOP
+C     !ROUTINE: ENZ_ACTIVE_WRITE_XZ_RL_REV
+C     !INTERFACE:
+      SUBROUTINE ENZ_ACTIVE_WRITE_XZ_RL_REV(
+     &     activeVar_file, dactiveVar_file,
+     &     active_var, dactive_var,
+     &     globalFile, dglobalFile,
+     &     useCurrentDir, duseCurrentDir,
+     &     iRec, diRec,
+     &     myNr, dmyNr,
+     &     theSimulationMode, dtheSimulationMode,
+     &     myOptimIter, dmyOptimIter,
+     &     myThid, dmyThid )
+C     !DESCRIPTION:
+C     Reverse pass of ACTIVE_WRITE_XZ_RL: add the adjoint that the
+C     reads of the file accumulated in the adjoint file to active_var,
+C     and zero that record (as TAF's adactive_write_*).
+CEOP
+      IMPLICIT NONE
+#include "SIZE.h"
+#include "EEPARAMS.h"
+      CHARACTER*(*) activeVar_file, dactiveVar_file
+      INTEGER myNr, dmyNr
+      _RL     active_var(*), dactive_var(*)
+      LOGICAL globalFile, dglobalFile
+      LOGICAL useCurrentDir, duseCurrentDir
+      INTEGER iRec, diRec
+      INTEGER theSimulationMode, dtheSimulationMode
+      INTEGER myOptimIter, dmyOptimIter
+      INTEGER myThid, dmyThid
+
+C     the arguments as they were at the forward call
+      CHARACTER*(MAX_LEN_FNAM) tFile
+      INTEGER tRec, tNr, tMode, tOptimIter
+      LOGICAL tGlobal, tCurrentDir, tAdInit
+      CHARACTER*(2) adpref
+      CHARACTER*(MAX_LEN_FNAM) adfname
+
+      CALL ENZ_TAPE_POP(
+     &     tFile, tRec, tNr, tMode, tOptimIter,
+     &     tGlobal, tCurrentDir, tAdInit, myThid )
+      adpref = 'ad'
+      CALL ADD_PREFIX( adpref, tFile, adfname )
+      CALL ACTIVE_WRITE_XZ_RL(
+     &     adfname, dactive_var, tGlobal,
+     &     tCurrentDir, tRec, tNr,
+     &     REVERSE_SIMULATION, tOptimIter, myThid )
+
+      RETURN
+      END
+
+CBOP
+C     !ROUTINE: ENZ_ACTIVE_READ_YZ_RL_FWD
+C     !INTERFACE:
+      SUBROUTINE ENZ_ACTIVE_READ_YZ_RL_FWD(
+     &     activeVar_file, dactiveVar_file,
+     &     active_var, dactive_var,
+     &     globalFile, dglobalFile,
+     &     useCurrentDir, duseCurrentDir,
+     &     lAdInit, dlAdInit,
+     &     iRec, diRec,
+     &     myNr, dmyNr,
+     &     theSimulationMode, dtheSimulationMode,
+     &     myOptimIter, dmyOptimIter,
+     &     myThid, dmyThid )
+C     !DESCRIPTION:
+C     Augmented forward pass of ACTIVE_READ_YZ_RL: the plain read.
+C     With lAdInit it also creates the zeroed adjoint file ("ad"
+C     prefix) that the reverse pass accumulates into.
+CEOP
+      IMPLICIT NONE
+#include "SIZE.h"
+#include "EEPARAMS.h"
+      CHARACTER*(*) activeVar_file, dactiveVar_file
+      INTEGER myNr, dmyNr
+      _RL     active_var(*), dactive_var(*)
+      LOGICAL globalFile, dglobalFile
+      LOGICAL useCurrentDir, duseCurrentDir
+      LOGICAL lAdInit, dlAdInit
+      INTEGER iRec, diRec
+      INTEGER theSimulationMode, dtheSimulationMode
+      INTEGER myOptimIter, dmyOptimIter
+      INTEGER myThid, dmyThid
+
+      CALL ACTIVE_READ_YZ_RL(
+     &     activeVar_file, active_var, globalFile,
+     &     useCurrentDir, lAdInit, iRec, myNr,
+     &     theSimulationMode, myOptimIter, myThid )
+      CALL ENZ_TAPE_PUSH(
+     &     activeVar_file, iRec, myNr, theSimulationMode, myOptimIter,
+     &     globalFile, useCurrentDir, lAdInit, myThid )
+
+      RETURN
+      END
+
+CBOP
+C     !ROUTINE: ENZ_ACTIVE_READ_YZ_RL_REV
+C     !INTERFACE:
+      SUBROUTINE ENZ_ACTIVE_READ_YZ_RL_REV(
+     &     activeVar_file, dactiveVar_file,
+     &     active_var, dactive_var,
+     &     globalFile, dglobalFile,
+     &     useCurrentDir, duseCurrentDir,
+     &     lAdInit, dlAdInit,
+     &     iRec, diRec,
+     &     myNr, dmyNr,
+     &     theSimulationMode, dtheSimulationMode,
+     &     myOptimIter, dmyOptimIter,
+     &     myThid, dmyThid )
+C     !DESCRIPTION:
+C     Reverse pass of ACTIVE_READ_YZ_RL: add the adjoint of active_var
+C     to the adjoint file and zero it (as TAF's adactive_read_*).
+CEOP
+      IMPLICIT NONE
+#include "SIZE.h"
+#include "EEPARAMS.h"
+      CHARACTER*(*) activeVar_file, dactiveVar_file
+      INTEGER myNr, dmyNr
+      _RL     active_var(*), dactive_var(*)
+      LOGICAL globalFile, dglobalFile
+      LOGICAL useCurrentDir, duseCurrentDir
+      LOGICAL lAdInit, dlAdInit
+      INTEGER iRec, diRec
+      INTEGER theSimulationMode, dtheSimulationMode
+      INTEGER myOptimIter, dmyOptimIter
+      INTEGER myThid, dmyThid
+
+C     the arguments as they were at the forward call
+      CHARACTER*(MAX_LEN_FNAM) tFile
+      INTEGER tRec, tNr, tMode, tOptimIter
+      LOGICAL tGlobal, tCurrentDir, tAdInit
+      CHARACTER*(2) adpref
+      CHARACTER*(MAX_LEN_FNAM) adfname
+
+      CALL ENZ_TAPE_POP(
+     &     tFile, tRec, tNr, tMode, tOptimIter,
+     &     tGlobal, tCurrentDir, tAdInit, myThid )
+      adpref = 'ad'
+      CALL ADD_PREFIX( adpref, tFile, adfname )
+      CALL ACTIVE_READ_YZ_RL(
+     &     adfname, dactive_var, tGlobal,
+     &     tCurrentDir, tAdInit, tRec, tNr,
+     &     REVERSE_SIMULATION, tOptimIter, myThid )
+
+      RETURN
+      END
+
+CBOP
+C     !ROUTINE: ENZ_ACTIVE_WRITE_YZ_RL_FWD
+C     !INTERFACE:
+      SUBROUTINE ENZ_ACTIVE_WRITE_YZ_RL_FWD(
+     &     activeVar_file, dactiveVar_file,
+     &     active_var, dactive_var,
+     &     globalFile, dglobalFile,
+     &     useCurrentDir, duseCurrentDir,
+     &     iRec, diRec,
+     &     myNr, dmyNr,
+     &     theSimulationMode, dtheSimulationMode,
+     &     myOptimIter, dmyOptimIter,
+     &     myThid, dmyThid )
+C     !DESCRIPTION:
+C     Augmented forward pass of ACTIVE_WRITE_YZ_RL: the plain write.
+CEOP
+      IMPLICIT NONE
+#include "SIZE.h"
+#include "EEPARAMS.h"
+      CHARACTER*(*) activeVar_file, dactiveVar_file
+      INTEGER myNr, dmyNr
+      _RL     active_var(*), dactive_var(*)
+      LOGICAL globalFile, dglobalFile
+      LOGICAL useCurrentDir, duseCurrentDir
+      INTEGER iRec, diRec
+      INTEGER theSimulationMode, dtheSimulationMode
+      INTEGER myOptimIter, dmyOptimIter
+      INTEGER myThid, dmyThid
+
+      CALL ACTIVE_WRITE_YZ_RL(
+     &     activeVar_file, active_var, globalFile,
+     &     useCurrentDir, iRec, myNr,
+     &     theSimulationMode, myOptimIter, myThid )
+      CALL ENZ_TAPE_PUSH(
+     &     activeVar_file, iRec, myNr, theSimulationMode, myOptimIter,
+     &     globalFile, useCurrentDir, .FALSE., myThid )
+
+      RETURN
+      END
+
+CBOP
+C     !ROUTINE: ENZ_ACTIVE_WRITE_YZ_RL_REV
+C     !INTERFACE:
+      SUBROUTINE ENZ_ACTIVE_WRITE_YZ_RL_REV(
+     &     activeVar_file, dactiveVar_file,
+     &     active_var, dactive_var,
+     &     globalFile, dglobalFile,
+     &     useCurrentDir, duseCurrentDir,
+     &     iRec, diRec,
+     &     myNr, dmyNr,
+     &     theSimulationMode, dtheSimulationMode,
+     &     myOptimIter, dmyOptimIter,
+     &     myThid, dmyThid )
+C     !DESCRIPTION:
+C     Reverse pass of ACTIVE_WRITE_YZ_RL: add the adjoint that the
+C     reads of the file accumulated in the adjoint file to active_var,
+C     and zero that record (as TAF's adactive_write_*).
+CEOP
+      IMPLICIT NONE
+#include "SIZE.h"
+#include "EEPARAMS.h"
+      CHARACTER*(*) activeVar_file, dactiveVar_file
+      INTEGER myNr, dmyNr
+      _RL     active_var(*), dactive_var(*)
+      LOGICAL globalFile, dglobalFile
+      LOGICAL useCurrentDir, duseCurrentDir
+      INTEGER iRec, diRec
+      INTEGER theSimulationMode, dtheSimulationMode
+      INTEGER myOptimIter, dmyOptimIter
+      INTEGER myThid, dmyThid
+
+C     the arguments as they were at the forward call
+      CHARACTER*(MAX_LEN_FNAM) tFile
+      INTEGER tRec, tNr, tMode, tOptimIter
+      LOGICAL tGlobal, tCurrentDir, tAdInit
+      CHARACTER*(2) adpref
+      CHARACTER*(MAX_LEN_FNAM) adfname
+
+      CALL ENZ_TAPE_POP(
+     &     tFile, tRec, tNr, tMode, tOptimIter,
+     &     tGlobal, tCurrentDir, tAdInit, myThid )
+      adpref = 'ad'
+      CALL ADD_PREFIX( adpref, tFile, adfname )
+      CALL ACTIVE_WRITE_YZ_RL(
+     &     adfname, dactive_var, tGlobal,
+     &     tCurrentDir, tRec, tNr,
+     &     REVERSE_SIMULATION, tOptimIter, myThid )
+
+      RETURN
+      END

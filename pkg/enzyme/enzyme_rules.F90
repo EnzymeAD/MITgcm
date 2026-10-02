@@ -83,10 +83,94 @@ module enzyme_rules
       integer :: numiters, dnumiters, nitermin, dnitermin
       integer :: mythid, dmythid
     end subroutine
+    subroutine active_read_xz_rl(activevar_file, active_var, globalfile, &
+        usecurrentdir, ladinit, irec, mynr, thesimulationmode,           &
+        myoptimiter, mythid)
+      character(len=*) :: activevar_file
+      real(8) :: active_var(*)
+      logical :: globalfile, usecurrentdir, ladinit
+      integer :: irec, mynr, thesimulationmode, myoptimiter, mythid
+    end subroutine
+    subroutine enz_active_read_xz_rl_fwd(activevar_file, dactivevar_file, &
+        active_var, dactive_var, globalfile, dglobalfile,                 &
+        usecurrentdir, dusecurrentdir, ladinit, dladinit, irec, direc,    &
+        mynr, dmynr, thesimulationmode, dthesimulationmode,               &
+        myoptimiter, dmyoptimiter, mythid, dmythid)
+      character(len=*) :: activevar_file, dactivevar_file
+      real(8) :: active_var(*), dactive_var(*)
+      logical :: globalfile, dglobalfile, usecurrentdir, dusecurrentdir
+      logical :: ladinit, dladinit
+      integer :: irec, direc, mynr, dmynr
+      integer :: thesimulationmode, dthesimulationmode
+      integer :: myoptimiter, dmyoptimiter, mythid, dmythid
+    end subroutine
+    subroutine active_write_xz_rl(activevar_file, active_var, globalfile, &
+        usecurrentdir, irec, mynr, thesimulationmode, myoptimiter, mythid)
+      character(len=*) :: activevar_file
+      real(8) :: active_var(*)
+      logical :: globalfile, usecurrentdir
+      integer :: irec, mynr, thesimulationmode, myoptimiter, mythid
+    end subroutine
+    subroutine enz_active_write_xz_rl_fwd(activevar_file, dactivevar_file, &
+        active_var, dactive_var, globalfile, dglobalfile,                  &
+        usecurrentdir, dusecurrentdir, irec, direc, mynr, dmynr,           &
+        thesimulationmode, dthesimulationmode, myoptimiter, dmyoptimiter,  &
+        mythid, dmythid)
+      character(len=*) :: activevar_file, dactivevar_file
+      real(8) :: active_var(*), dactive_var(*)
+      logical :: globalfile, dglobalfile, usecurrentdir, dusecurrentdir
+      integer :: irec, direc, mynr, dmynr
+      integer :: thesimulationmode, dthesimulationmode
+      integer :: myoptimiter, dmyoptimiter, mythid, dmythid
+    end subroutine
+    subroutine active_read_yz_rl(activevar_file, active_var, globalfile, &
+        usecurrentdir, ladinit, irec, mynr, thesimulationmode,           &
+        myoptimiter, mythid)
+      character(len=*) :: activevar_file
+      real(8) :: active_var(*)
+      logical :: globalfile, usecurrentdir, ladinit
+      integer :: irec, mynr, thesimulationmode, myoptimiter, mythid
+    end subroutine
+    subroutine enz_active_read_yz_rl_fwd(activevar_file, dactivevar_file, &
+        active_var, dactive_var, globalfile, dglobalfile,                 &
+        usecurrentdir, dusecurrentdir, ladinit, dladinit, irec, direc,    &
+        mynr, dmynr, thesimulationmode, dthesimulationmode,               &
+        myoptimiter, dmyoptimiter, mythid, dmythid)
+      character(len=*) :: activevar_file, dactivevar_file
+      real(8) :: active_var(*), dactive_var(*)
+      logical :: globalfile, dglobalfile, usecurrentdir, dusecurrentdir
+      logical :: ladinit, dladinit
+      integer :: irec, direc, mynr, dmynr
+      integer :: thesimulationmode, dthesimulationmode
+      integer :: myoptimiter, dmyoptimiter, mythid, dmythid
+    end subroutine
+    subroutine active_write_yz_rl(activevar_file, active_var, globalfile, &
+        usecurrentdir, irec, mynr, thesimulationmode, myoptimiter, mythid)
+      character(len=*) :: activevar_file
+      real(8) :: active_var(*)
+      logical :: globalfile, usecurrentdir
+      integer :: irec, mynr, thesimulationmode, myoptimiter, mythid
+    end subroutine
+    subroutine enz_active_write_yz_rl_fwd(activevar_file, dactivevar_file, &
+        active_var, dactive_var, globalfile, dglobalfile,                  &
+        usecurrentdir, dusecurrentdir, irec, direc, mynr, dmynr,           &
+        thesimulationmode, dthesimulationmode, myoptimiter, dmyoptimiter,  &
+        mythid, dmythid)
+      character(len=*) :: activevar_file, dactivevar_file
+      real(8) :: active_var(*), dactive_var(*)
+      logical :: globalfile, dglobalfile, usecurrentdir, dusecurrentdir
+      integer :: irec, direc, mynr, dmynr
+      integer :: thesimulationmode, dthesimulationmode
+      integer :: myoptimiter, dmyoptimiter, mythid, dmythid
+    end subroutine
   end interface
 
   procedure(enz_active_read_3d_rl_fwd) :: enz_active_read_3d_rl_rev
   procedure(enz_cg2d_fwd) :: enz_cg2d_rev
+  procedure(enz_active_read_xz_rl_fwd) :: enz_active_read_xz_rl_rev
+  procedure(enz_active_write_xz_rl_fwd) :: enz_active_write_xz_rl_rev
+  procedure(enz_active_read_yz_rl_fwd) :: enz_active_read_yz_rl_rev
+  procedure(enz_active_write_yz_rl_fwd) :: enz_active_write_yz_rl_rev
   procedure(enz_active_write_3d_rl_fwd) :: enz_active_write_3d_rl_rev
 
   type :: rule_active_read_3d_rl
@@ -121,5 +205,54 @@ module enzyme_rules
   end type
 
   type(rule_cg2d), public :: f__enzyme_register_gradient_cg2d
+
+  type :: rule_active_read_xz_rl
+    procedure(active_read_xz_rl), pointer, nopass :: primal => &
+        active_read_xz_rl
+    procedure(enz_active_read_xz_rl_fwd), pointer, nopass :: augmented => &
+        enz_active_read_xz_rl_fwd
+    procedure(enz_active_read_xz_rl_fwd), pointer, nopass :: reverse => &
+        enz_active_read_xz_rl_rev
+  end type
+
+  type(rule_active_read_xz_rl), public :: &
+      f__enzyme_register_gradient_active_read_xz_rl
+
+  type :: rule_active_write_xz_rl
+    procedure(active_write_xz_rl), pointer, nopass :: primal => &
+        active_write_xz_rl
+    procedure(enz_active_write_xz_rl_fwd), pointer, nopass :: augmented => &
+        enz_active_write_xz_rl_fwd
+    procedure(enz_active_write_xz_rl_fwd), pointer, nopass :: reverse => &
+        enz_active_write_xz_rl_rev
+  end type
+
+  type(rule_active_write_xz_rl), public :: &
+      f__enzyme_register_gradient_active_write_xz_rl
+
+  type :: rule_active_read_yz_rl
+    procedure(active_read_yz_rl), pointer, nopass :: primal => &
+        active_read_yz_rl
+    procedure(enz_active_read_yz_rl_fwd), pointer, nopass :: augmented => &
+        enz_active_read_yz_rl_fwd
+    procedure(enz_active_read_yz_rl_fwd), pointer, nopass :: reverse => &
+        enz_active_read_yz_rl_rev
+  end type
+
+  type(rule_active_read_yz_rl), public :: &
+      f__enzyme_register_gradient_active_read_yz_rl
+
+  type :: rule_active_write_yz_rl
+    procedure(active_write_yz_rl), pointer, nopass :: primal => &
+        active_write_yz_rl
+    procedure(enz_active_write_yz_rl_fwd), pointer, nopass :: augmented => &
+        enz_active_write_yz_rl_fwd
+    procedure(enz_active_write_yz_rl_fwd), pointer, nopass :: reverse => &
+        enz_active_write_yz_rl_rev
+  end type
+
+  type(rule_active_write_yz_rl), public :: &
+      f__enzyme_register_gradient_active_write_yz_rl
+
 
 end module enzyme_rules
