@@ -290,7 +290,7 @@ C         Min - Minimum spins for an exchange
      &  westSendAck, eastSendAck, southSendAck, northSendAck,
      &  westRecvAck, eastRecvAck, southRecvAck, northRecvAck,
      &  exchangeBufLevel,
-     &  exchNReqsX, exchNReqsY, exchReqIdX, exchReqIdY,
+     &  exchNReqsX, exchNReqsY,
      &  exchRecvXSpinCount, exchRecvXSpinMax, exchRecvXSpinMin,
      &  exchRecvXExchCount,
      &  exchRecvYSpinCount, exchRecvYSpinMax, exchRecvYSpinMin,
@@ -316,6 +316,10 @@ C         Min - Minimum spins for an exchange
        INTEGER exchNReqsY(cacheLineSize/4,nSx,nSy)
        INTEGER exchReqIdX(2*nSx+2*nSy,cacheLineSize/4,nSx,nSy)
        INTEGER exchReqIdY(2*nSx+2*nSy,cacheLineSize/4,nSx,nSy)
+C      The MPI requests in a block of their own: Enzyme keeps its
+C      bookkeeping of the nonblocking exchanges in their shadows, so the
+C      block gets a shadow (tools/enzyme_shadow_table), unlike EXCH_I.
+       COMMON / EXCH_REQ / exchReqIdX, exchReqIdY
        INTEGER exchRecvXSpinCount(cacheLineSize/4, nSx, nSy)
        INTEGER exchRecvXExchCount(cacheLineSize/4, nSx, nSy)
        INTEGER exchRecvXSpinMax  (cacheLineSize/4, nSx, nSy)
