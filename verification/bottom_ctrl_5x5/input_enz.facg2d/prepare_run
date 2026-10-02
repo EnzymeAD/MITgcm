@@ -1,0 +1,25 @@
+#! /usr/bin/env bash
+
+#- Enzyme adjoint: same parameter and data files as the TAF adjoint.
+#- Link them from these dirs (the first that has a file wins) and run
+#- the prepare_run of the first dir that has one.
+for fromDir in ../input_ad.facg2d ../input_ad ; do
+  if test -d $fromDir ; then
+    lnkList='files:'
+    for xx in `( cd $fromDir ; ls -1 | grep -v '^prepare_run$' )` ; do
+      if test ! -r $xx ; then
+        lnkList=${lnkList}" "$xx
+        ln -sf ${fromDir}/$xx .
+      fi
+    done
+    echo ' link' $lnkList "from dir:" $fromDir
+  else
+    echo " Error:" $fromDir "not a directory"
+  fi
+done
+for fromDir in ../input_ad.facg2d ../input_ad ; do
+  if test -x $fromDir/prepare_run ; then
+    $fromDir/prepare_run
+    break
+  fi
+done
