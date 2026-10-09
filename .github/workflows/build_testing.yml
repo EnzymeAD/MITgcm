@@ -47,6 +47,53 @@ jobs:
        run: |
          . tools/ci/runtr.sh
 
+ flang:
+   runs-on: ubuntu-latest
+
+   # LLVM flang on the runner itself (Ubuntu 24.04), not in the Ubuntu 18.04
+   # image.  Not included: offline_exf_seaice, global_ocean.cs32x15 and
+   # global_ocean.90x40x15, whose secondary runs match the reference output
+   # to only 10-13 digits on Ubuntu 24.04 with gfortran 13 as well.
+   strategy:
+     matrix:
+      include:
+        - exp: "tutorial_deep_convection"
+        - exp: "aim.5l_cs"
+        - exp: "isomip"
+        - exp: "tutorial_plume_on_slope"
+        - exp: "tutorial_advection_in_gyre"
+        - exp: "hs94.cs-32x32x5"
+        - exp: "tutorial_global_oce_biogeo"
+        - exp: "tutorial_global_oce_in_p"
+        - exp: "tutorial_cfc_offline"
+
+   continue-on-error: true
+
+   steps:
+
+     - name: Checkout
+       uses: actions/checkout@v2.2.0
+
+     - name: Set up compilers (LLVM flang from apt.llvm.org)
+       run: |
+         wget -q https://apt.llvm.org/llvm.sh
+         sudo bash llvm.sh 23
+         sudo apt-get -qq install flang-23
+         # runtr.sh expects the checkout at /MITgcm (as in the docker jobs)
+         sudo ln -s $GITHUB_WORKSPACE /MITgcm
+
+     - name: Run a test
+       env:
+        MITGCM_EXP: ${{ matrix.exp }}
+        MITGCM_DECMD: "bash -c"
+        MITGCM_TROPT: "-devel -of=../tools/build_options/linux_amd64_flang -match 14"
+        FLANG: flang-23
+        CLANG: clang-23
+       run: |
+         # flang keeps large local arrays on the stack
+         ulimit -s unlimited
+         . tools/ci/runtr.sh
+
  tapenade:
    runs-on: ubuntu-latest
 

@@ -1,0 +1,93 @@
+#!/bin/bash
+
+# Build options for LLVM Flang (flang, formerly flang-new) with clang
+# on Linux AMD64 platform
+#
+#  Tested with LLVM release 18 (Ubuntu 24.04 package flang-18) and with
+#  the LLVM 23 release binaries (LLVM-23.1.0-Linux-X64.tar.xz)
+#
+# Compilers: by default "flang" and "clang" from PATH; to use another
+#  install or a versioned name, set FLANG and CLANG, e.g.:
+#     > export FLANG=flang-new-18 CLANG=clang-18
+#
+# Stack: unlike gfortran (which makes large local arrays static), flang
+#  keeps local arrays on the stack; several experiments (e.g.
+#  tutorial_deep_convection, isomip.stic) need a larger stack:
+#   -  sh,bash: > ulimit -s unlimited
+#   - csh,tcsh: > limit stacksize unlimited
+#
+# MPI : the mpif77/mpicc wrappers need to call flang/clang, e.g. with
+#  MPICH: export MPICH_FC=flang MPICH_CC=clang
+#  OpenMPI: export OMPI_FC=flang OMPI_CC=clang
+
+if test "x$MPI" = xtrue ; then
+  CC=${CC:=mpicc}
+  FC=${FC:=mpif77}
+  F90C=${F90C:=mpif90}
+else
+  CC=${CLANG:-clang}
+  FC=${FLANG:-flang}
+  F90C=$FC
+fi
+
+DEFINES='-DWORDLENGTH=4 -DNML_TERMINATOR'
+EXTENDED_SRC_FLAG='-ffixed-line-length=132'
+F90FIXEDFORMAT='-ffixed-form'
+GET_FC_VERSION="--version"
+OMPFLAG='-fopenmp'
+
+NOOPTFLAGS='-O0'
+NOOPTFILES=''
+
+CFLAGS='-O0'
+#- big-endian binary I/O as with the other compilers
+FFLAGS="$FFLAGS -fconvert=big-endian -fimplicit-none"
+#- flang contracts a*b+c to FMA by default (when the target has FMA):
+#  keep results comparable with the reference outputs
+FFLAGS="$FFLAGS -ffp-contract=off"
+
+if test "x$IEEE" = x ; then     #- with optimisation:
+    FOPTIM='-O2'
+else
+  if test "x$DEVEL" = x ; then  #- no optimisation + IEEE :
+    FOPTIM='-O0'
+  else                          #- development/check options:
+    FOPTIM='-O0 -g'
+  fi
+fi
+
+F90FLAGS=$FFLAGS
+F90OPTIM=$FOPTIM
+
+INCLUDEDIRS=''
+INCLUDES=''
+LIBS=''
+
+if [ "x$NETCDF_ROOT" != x ] ; then
+    INCLUDEDIR="${NETCDF_ROOT}/include"
+    INCLUDES="-I${NETCDF_ROOT}/include"
+    LIBDIR="${NETCDF_ROOT}/lib"
+    LIBS="-L${NETCDF_ROOT}/lib"
+elif [[ -n $( nf-config --includedir 2> /dev/null ) && ($? == 0) ]] ; then
+    INCLUDEDIR=$( nf-config --includedir )
+    INCLUDES="-I$INCLUDEDIR"
+    LIBS=$( nf-config --flibs )
+fi
+
+if [ -n "$MPI_HOME" -a -z "$MPI_INC_DIR" ]; then
+    MPI_INC_DIR="$MPI_HOME/include"
+fi
+
+if [ "x$MPI" = xtrue ] ; then
+   if [ -z "$MPI_INC_DIR" ] ; then
+      MPI_INC_DIR=`pkg-config --cflags-only-I ompi mpich 2>/dev/null | awk '{ print $1 }' | sed -e "s/-I//"`
+   fi
+   if [ -n "$MPI_INC_DIR" ] ; then
+      INCLUDES+=" -I$MPI_INC_DIR"
+      INCLUDEDIRS+=" $MPI_INC_DIR"
+      MPIINCLUDEDIR="$MPI_INC_DIR"
+   else
+      echo could not set MPI_INC_DIR, aborting
+      exit 1
+   fi
+fi
