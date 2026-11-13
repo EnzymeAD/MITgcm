@@ -24,6 +24,12 @@
 #  by setting CR_LIBM to its link flags, e.g.:
 #     > export CR_LIBM=/path/to/libcoremath_rn.a
 #
+#  Enzyme (pkg/enzyme): set ENZYME_PREFIX to an Enzyme install built with
+#  -DENZYME_FLANG=ON -DENZYME_FORTRAN=ON for the same LLVM as flang. The whole
+#  program is then compiled to bitcode and differentiated by Enzyme in the
+#  LTO link (FlangEnzyme-<v>.cfg loads Enzyme into flang and lld).
+#     > export ENZYME_PREFIX=/path/to/enzyme/install
+#
 # OpenMP : needs the LLVM OpenMP runtime (e.g. libomp-23-dev)
 #     > export OMP_NUM_THREADS=2
 #     > export OMP_STACKSIZE=400m
@@ -112,4 +118,21 @@ fi
 #- optional correctly rounded libm (must come before the implicit -lm)
 if [ "x$CR_LIBM" != x ] ; then
     LIBS="$LIBS $CR_LIBM"
+fi
+
+if test "x$ENZYME_PREFIX" != x ; then
+  ENZYME_CFG=`ls $ENZYME_PREFIX/lib/FlangEnzyme-*.cfg 2>/dev/null | head -n 1`
+  if test ! -r "$ENZYME_CFG" ; then
+    echo "no \$ENZYME_PREFIX/lib/FlangEnzyme-*.cfg, aborting"
+    exit 1
+  fi
+  #- enzyme.mod for pkg/enzyme; Enzyme runs in the full-LTO link
+  FFLAGS="$FFLAGS -I$ENZYME_PREFIX/include/EnzymeFortran"
+  FFLAGS="$FFLAGS --config=$ENZYME_CFG -flto=full"
+  F90FLAGS=$FFLAGS
+  CFLAGS="$CFLAGS -flto=full"
+  LIBS="$LIBS -L$ENZYME_PREFIX/lib -Wl,-rpath,$ENZYME_PREFIX/lib -lEnzymeFortran"
+  #- the model state lives in COMMON blocks, which Enzyme treats as inactive
+  #  unless global activity analysis is on
+  LIBS="$LIBS -Wl,-mllvm,-enzyme-global-activity=1"
 fi

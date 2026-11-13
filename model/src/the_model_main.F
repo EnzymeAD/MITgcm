@@ -737,6 +737,13 @@ C--   Call time stepping loop of full model
       ENDIF
 # endif
 
+#elif ( defined ALLOW_ENZYME )
+
+C--   Adjoint with Enzyme (pkg/enzyme)
+      CALL TIMER_START('ENZYME_MAIN            [THE_MODEL_MAIN]',myThid)
+      CALL ENZYME_MAIN( myTime, myIter, myThid )
+      CALL TIMER_STOP ('ENZYME_MAIN            [THE_MODEL_MAIN]',myThid)
+
 #else /* ALL AD-related undef */
 
 # ifdef ALLOW_DEBUG
