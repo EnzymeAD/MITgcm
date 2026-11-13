@@ -1,0 +1,120 @@
+name: Enzyme
+
+# Builds LLVM (clang, flang with plugin support, mlir, lld) at the commit
+# Enzyme's own MLIR CI pins, and Enzyme with its flang plugins: the pass
+# plugin FlangEnzyme (and FlangEnzyme-<v>.cfg, which also loads Enzyme into
+# lld for -flto), and FlangEnzymeMLIR, which FlangEnzyme loads to carry the
+# Fortran types of FIR to Enzyme's type analysis. Then runs Enzyme's FIR
+# type-annotation tests.
+
+on:
+  push:
+    branches:
+      - develop
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+
+permissions:
+  contents: read
+
+env:
+  # Keep in sync with EnzymeAD/Enzyme .github/workflows/enzyme-mlir.yml.
+  LLVM_REF: df0a91f644efaba8b2d75d6c473a2dc16e55f019
+  ENZYME_REPO: EnzymeAD/Enzyme
+  ENZYME_REF: claude/project-thread-0hjwi0
+
+jobs:
+  enzyme:
+    name: Enzyme + flang
+    runs-on: linux-x86-n2-32
+    timeout-minutes: 500
+    container:
+      image: ubuntu:24.04
+
+    steps:
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates \
+            binutils ninja-build cmake gcc g++ python3 python3-pip make perl
+          pip3 install --break-system-packages lit
+
+      - name: Checkout MITgcm
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: MITgcm
+
+      - name: Checkout LLVM
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          repository: llvm/llvm-project
+          ref: ${{ env.LLVM_REF }}
+          path: llvm-project
+
+      - name: Checkout Enzyme
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          repository: ${{ env.ENZYME_REPO }}
+          ref: ${{ env.ENZYME_REF }}
+          path: Enzyme
+
+      # ${GITHUB_WORKSPACE} differs from github.workspace in containers
+      # (actions/runner#2058).
+      - name: Set paths
+        run: |
+          echo "BASE_DIR=${GITHUB_WORKSPACE}" >> "$GITHUB_ENV"
+          echo "LLVM_PREFIX=${GITHUB_WORKSPACE}/llvm-install" >> "$GITHUB_ENV"
+          echo "ENZYME_PREFIX=${GITHUB_WORKSPACE}/enzyme-install" >> "$GITHUB_ENV"
+
+      - name: Cache LLVM
+        id: cache-llvm
+        uses: wsmoses/gcp-cache@de1c6ace48843c74192d90af6117e5d131ebc21a # main
+        with:
+          path: ${{ env.BASE_DIR }}/llvm-install
+          key: mitgcm-llvm-flang-${{ env.LLVM_REF }}
+          gcp-bucket: enzyme-ci-transient
+          gcp-prefix: enzyme-mitgcm/
+
+      - name: Build LLVM
+        if: steps.cache-llvm.outputs.cache-hit != 'true'
+        run: |
+          cmake -S llvm-project/llvm -B llvm-build -GNinja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$LLVM_PREFIX" \
+            -DLLVM_ENABLE_ASSERTIONS=ON \
+            -DLLVM_ENABLE_PROJECTS="clang;mlir;flang;lld" \
+            -DLLVM_ENABLE_RUNTIMES="flang-rt" \
+            -DLLVM_TARGETS_TO_BUILD=X86 \
+            -DFLANG_PLUGIN_SUPPORT=ON \
+            -DLLVM_INSTALL_UTILS=ON \
+            -DLLVM_USE_LINKER=gold -DLLVM_PARALLEL_LINK_JOBS=2 \
+            -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF \
+            -DCLANG_ENABLE_STATIC_ANALYZER=OFF -DCLANG_ENABLE_ARCMT=OFF \
+            -DLLVM_OPTIMIZED_TABLEGEN=ON
+          ninja -C llvm-build install
+          rm -rf llvm-build
+
+      - name: Build Enzyme
+        id: build
+        run: |
+          cmake -S Enzyme/enzyme -B enzyme-build -GNinja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$ENZYME_PREFIX" \
+            -DLLVM_DIR="$LLVM_PREFIX/lib/cmake/llvm" \
+            -DClang_DIR="$LLVM_PREFIX/lib/cmake/clang" \
+            -DFlang_DIR="$LLVM_PREFIX/lib/cmake/flang" \
+            -DLLVM_EXTERNAL_LIT="$(command -v lit)" \
+            -DCMAKE_Fortran_COMPILER="$LLVM_PREFIX/bin/flang" \
+            -DENZYME_FLANG=ON -DENZYME_FORTRAN=ON \
+            -DENZYME_MLIR=ON -DENZYME_FLANG_MLIR=ON
+          ninja -C enzyme-build install
+
+      - name: Enzyme FIR type-annotation tests
+        run: ninja -C enzyme-build check-enzymemlir-fir
