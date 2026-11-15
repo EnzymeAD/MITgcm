@@ -22,6 +22,11 @@ Usage: "$0" [OPTIONS]
 	  Here, "NAME" specifies a list of extra arguments to pass to the
 	  Tapenade command.
 
+    -enzyme | --enzyme
+	  Generate a Makefile with the target "enz_adj" for an adjoint built
+	  with Enzyme (needs pkg/enzyme and an LLVM flang optfile that loads
+	  Enzyme into the link, e.g. linux_amd64_flang with ENZYME_PREFIX)
+
     -nocat4ad | -dog4ad | -ncad | -dad
 	  do not concatenate (cat) source code sent to TAF
 	  resulting in compilation of multiple files
@@ -1463,6 +1468,8 @@ TAPENADE=
 TAPENADECMD=tapenade
 TAPENADE_FLAGS=
 TAP_EXTRA=
+ENZYME=
+LLVM_NM=llvm-nm
 CAT_SRC_FOR_TAF=1
 DEP_TAF_FILE='Makefile_taf.dep'
 TAF=
@@ -1494,7 +1501,7 @@ gm_s8="HAVE_NETCDF HAVE_SYSTEM HAVE_FDATE HAVE_ETIME HAVE_LAPACK HAVE_FLUSH"
 gm_s10="AUTODIFF_PKG_USED AD_OPTFILE TAPENADE"
 gm_s11="TAF AD_TAF_FLAGS FTL_TAF_FLAGS SVD_TAF_FLAGS TAF_F77_FLAGS TAF_F90_FLAGS"
 gm_s12="TAF_EXTRA DIVA MPIINCLUDEDIR MPI_HEADER_FILES"
-gm_s13="TAPENADECMD TAPENADE_FLAGS TAP_EXTRA"
+gm_s13="TAPENADECMD TAPENADE_FLAGS TAP_EXTRA ENZYME LLVM_NM"
 
 gm_state="COMMANDL $gm_s1 $gm_s2 $gm_s3 $gm_s4 $gm_s5 $gm_s6 $gm_s7 $gm_s8"
 gm_state="$gm_state $gm_s10 $gm_s11 $gm_s12 $gm_s13"
@@ -1554,6 +1561,8 @@ for ac_option in "$@" ; do
 
 	-tap | --tap)
 	    TAPENADE="true" ; ALWAYS_USE_F90=1 ;;
+	-enzyme | --enzyme)
+	    ENZYME="true" ;;
 	-nocat4ad | -dog4ad | -ncad | -dad)
 	    CAT_SRC_FOR_TAF=0 ;;
 	-oad | --oad) echo "Error: option '-oad' (OpenAD built) has been removed"
@@ -2567,6 +2576,23 @@ else
     fi
 fi
 
+#  Make sure the enzyme package is enabled if using ENZYME
+if test "x$ENZYME" != x ; then
+    echo " $PACKAGES " | grep ' enzyme ' > /dev/null 2>&1
+    RETVAL=$?
+    if test "x$RETVAL" != x0 ; then
+	cat <<EOF
+
+*********************************************************************
+ERROR: when generating an adjoint with ENZYME, the enzyme package
+  must be enabled.  Please add it to packages.conf.
+*********************************************************************
+
+EOF
+        exit 1
+    fi
+fi
+
 #  Make sure the tapenade package is enabled if using TAPENADE
 if test "x$TAPENADE" != x ; then
     echo " $PACKAGES " | grep ' tapenade ' > /dev/null 2>&1
@@ -3570,6 +3596,40 @@ svd_touch:
 
 EOF
 fi
+
+fi
+
+#===  for ENZYME  ========================
+
+if test "x$ENZYME" != x ; then
+
+cat >>$MAKEFILE <<EOF
+# ============ begin ENZYME specific section ==============
+# The adjoint is built by Enzyme in the (full-LTO) link of the forward
+# objects: pkg/enzyme differentiates THE_MAIN_LOOP.  The routines that the
+# TAF flow files declare passive are made inactive.
+
+EXE_ENZ_ADJ = \$(EXECUTABLE)_enz_adj
+LLVM_NM = ${LLVM_NM}
+
+enz_adj: enz_adj_exe_target
+enz_adj_exe_target:
+	@echo Update AD_CONFIG.h and make \$(EXE_ENZ_ADJ)
+	@$BASH\$(TOOLSDIR)/convert_cpp_cmd2defines "Adjoint version" -bAD_CONFIG_H -DALLOW_ADJOINT_RUN -UALLOW_TANGENTLINEAR_RUN > ad_config.template
+	@cmp ad_config.template AD_CONFIG.h || cat ad_config.template > AD_CONFIG.h
+	@-rm -f ad_config.template
+	\$(MAKE) -f \$(MAKEFILE) \$(EXE_ENZ_ADJ)
+
+enzyme_inactive_flow.c: \$(OBJFILES) \$(AD_FLOW_FILES)
+	$BASH\$(TOOLSDIR)/enzyme_inactive_from_flow \$(LLVM_NM) \$(AD_FLOW_FILES) \$(OBJFILES) > \$@
+
+\$(EXE_ENZ_ADJ): \$(SPECIAL_FILES) \$(F90_SRC_FILES) \$(F77_SRC_FILES) \$(C_SRC_FILES) \$(H_SRC_FILES) \$(OBJFILES) \$(EMBEDDED_FILES) enzyme_inactive_flow.o
+	@echo Creating \$@ ...
+	\$(LINK) -o \$@ \$(FFLAGS) \$(FOPTIM) \$(OBJFILES) enzyme_inactive_flow.o \$(LIBS)
+
+# ============ end ENZYME specific section ==============
+
+EOF
 
 fi
 

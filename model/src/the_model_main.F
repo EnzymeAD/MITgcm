@@ -664,7 +664,11 @@ C--   Set model configuration (fixed arrays)
 
 # elif ( defined ALLOW_ADJOINT_RUN )
 
-#  ifdef ALLOW_TAPENADE
+#  if ( defined ALLOW_ENZYME )
+      CALL TIMER_START('ENZYME_ADJ_MAIN_LOOP   [ADJOINT RUN]', myThid)
+      CALL ENZYME_ADJ_MAIN_LOOP( myTime, myIter, myThid )
+      CALL TIMER_STOP ('ENZYME_ADJ_MAIN_LOOP   [ADJOINT RUN]', myThid)
+#  elif ( defined ALLOW_TAPENADE )
       CALL THE_MAIN_LOOP_B( myTime, myIter, myThid )
 #  else /* ALLOW_TAPENADE */
 
@@ -736,13 +740,6 @@ C--   Call time stepping loop of full model
         CALL TIMER_STOP ('GRDCHK_MAIN         [THE_MODEL_MAIN]',myThid)
       ENDIF
 # endif
-
-#elif ( defined ALLOW_ENZYME )
-
-C--   Adjoint with Enzyme (pkg/enzyme)
-      CALL TIMER_START('ENZYME_MAIN            [THE_MODEL_MAIN]',myThid)
-      CALL ENZYME_MAIN( myTime, myIter, myThid )
-      CALL TIMER_STOP ('ENZYME_MAIN            [THE_MODEL_MAIN]',myThid)
 
 #else /* ALL AD-related undef */
 

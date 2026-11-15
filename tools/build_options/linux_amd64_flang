@@ -135,4 +135,7 @@ if test "x$ENZYME_PREFIX" != x ; then
   #- the model state lives in COMMON blocks, which Enzyme treats as inactive
   #  unless global activity analysis is on
   LIBS="$LIBS -Wl,-mllvm,-enzyme-global-activity=1"
+  #- llvm-nm of flang's LLVM, which genmake2 -enzyme uses to list the
+  #  routines that the build defines
+  LLVM_NM=`dirname \`command -v $FC\``/llvm-nm
 fi
