@@ -1,36 +1,24 @@
 /*
- * Routines that Enzyme must treat as inactive when it differentiates
- * ENZYME_COST.
+ * MITgcm routines that do not affect derivatives, in addition to those the
+ * TAF flow files declare passive (the build generates their registrations
+ * with tools/enzyme_inactive_from_flow).
  *
- * The timers only keep wall-clock bookkeeping, in COMMON blocks that global
- * activity analysis would otherwise count as possibly active. The MDS file
- * readers and writers move input and output data, and MONITOR and
- * DO_THE_MODEL_IO only print statistics and write output; none of them feed
- * back into the model state. Enzyme reads each __enzyme_inactivefn* global in
- * the LTO link and marks the function it points to (and everything it calls)
- * inactive.
+ * Each entry registers the routine with Enzyme at link time through two
+ * globals that Enzyme reads and then removes:
+ *   __enzyme_inactivefn_*  the routine and the calls in it are inactive,
+ *   __enzyme_nofree_*      the routine frees no memory the adjoint needs
+ *                          (else Enzyme builds a "nofree" copy of its body,
+ *                          which fails for flang runtime calls in it).
  */
-#include "FC_NAMEMANGLE.h"
 
-void FC_NAMEMANGLE(timer_start)();
-void FC_NAMEMANGLE(timer_stop)();
-void FC_NAMEMANGLE(timer_control)();
-void FC_NAMEMANGLE(mds_read_field)();
-void FC_NAMEMANGLE(mds_write_field)();
-void FC_NAMEMANGLE(monitor)();
-void FC_NAMEMANGLE(do_the_model_io)();
+#define ENZYME_INACTIVE(f)                                                     \
+  extern void f(void);                                                         \
+  __attribute__((used)) void *__enzyme_inactivefn_##f = (void *)f;             \
+  __attribute__((used)) void *__enzyme_nofree_##f = (void *)f;
 
-__attribute__((used)) void *__enzyme_inactivefn_timer_start =
-    (void *)FC_NAMEMANGLE(timer_start);
-__attribute__((used)) void *__enzyme_inactivefn_timer_stop =
-    (void *)FC_NAMEMANGLE(timer_stop);
-__attribute__((used)) void *__enzyme_inactivefn_timer_control =
-    (void *)FC_NAMEMANGLE(timer_control);
-__attribute__((used)) void *__enzyme_inactivefn_mds_read_field =
-    (void *)FC_NAMEMANGLE(mds_read_field);
-__attribute__((used)) void *__enzyme_inactivefn_mds_write_field =
-    (void *)FC_NAMEMANGLE(mds_write_field);
-__attribute__((used)) void *__enzyme_inactivefn_monitor =
-    (void *)FC_NAMEMANGLE(monitor);
-__attribute__((used)) void *__enzyme_inactivefn_do_the_model_io =
-    (void *)FC_NAMEMANGLE(do_the_model_io);
+/* e.g. ENZYME_INACTIVE(my_diagnostic_) */
+
+/* MONITOR prints statistics of the state.  Its flow file names an
+ * adjoint (ADMONITOR prints adjoint statistics), so the generator keeps
+ * it active, but it does not change the state. */
+ENZYME_INACTIVE(monitor_)

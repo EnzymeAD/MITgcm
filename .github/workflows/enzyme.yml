@@ -119,16 +119,16 @@ jobs:
       - name: Enzyme FIR type-annotation tests
         run: ninja -C enzyme-build check-enzymemlir-fir
 
-      - name: MITgcm adjoint test (tutorial_barotropic_gyre)
+      - name: MITgcm adjoint test (tutorial_tracer_adjsens)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           export FC="$LLVM_PREFIX/bin/flang" CC="$LLVM_PREFIX/bin/clang"
-          MITgcm/tools/ci/run_enzyme_test.sh tutorial_barotropic_gyre
+          MITgcm/tools/ci/run_enzyme_test.sh tutorial_tracer_adjsens
 
       - name: Upload test output
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: enzyme-test-output
-          path: MITgcm/verification/tutorial_barotropic_gyre/run_enz/output.txt
+          path: MITgcm/verification/tutorial_tracer_adjsens/run_enz/output.txt
           if-no-files-found: ignore
