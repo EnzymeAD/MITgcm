@@ -23,9 +23,9 @@ permissions:
 
 env:
   # Keep in sync with EnzymeAD/Enzyme .github/workflows/enzyme-mlir.yml.
-  LLVM_REF: df0a91f644efaba8b2d75d6c473a2dc16e55f019
+  LLVM_REF: 939349d63c9f68c22d1ee6a8c18037de5c615a04
   ENZYME_REPO: EnzymeAD/Enzyme
-  ENZYME_REF: claude/project-thread-0hjwi0
+  ENZYME_REF: main
 
 jobs:
   enzyme:
