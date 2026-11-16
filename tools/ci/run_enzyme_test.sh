@@ -36,7 +36,7 @@ ulimit -s unlimited
 ./mitgcmuv_enz_adj > output.txt 2>&1 || { tail -n 40 output.txt; exit 1; }
 
 # "grdchk output (g):  Id  FC1-FC2/(2*EPS)  ADJ GRAD(FC)  1-FDGRD/ADGRD"
-grads() { grep 'grdchk output (g)' "$1" | awk '{ print $5, $7 }'; }
+grads() { grep 'grdchk output (g)' "$1" | awk '{ print $6, $8 }'; }
 grads output.txt > enzyme.grad
 grads "$dir/results/output_adm.txt" > taf.grad
 test -s enzyme.grad || { echo "no gradient check in output.txt"; exit 1; }
