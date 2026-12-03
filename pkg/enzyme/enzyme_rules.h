@@ -63,3 +63,44 @@ __attribute__((used)) void *__enzyme_register_gradient_cg2d[3] = {
     (void *)FC_NAMEMANGLE(enz_cg2d_fwd),
     (void *)FC_NAMEMANGLE(enz_cg2d_rev),
 };
+
+/* The XZ and YZ rules take the arguments of the 3D rules. */
+void FC_NAMEMANGLE(active_read_xz_rl)();
+ENZ_ACTIVE_READ_3D_RL_RULE(FC_NAMEMANGLE(enz_active_read_xz_rl_fwd));
+ENZ_ACTIVE_READ_3D_RL_RULE(FC_NAMEMANGLE(enz_active_read_xz_rl_rev));
+
+__attribute__((used)) void *__enzyme_register_gradient_active_read_xz_rl[3] = {
+    (void *)FC_NAMEMANGLE(active_read_xz_rl),
+    (void *)FC_NAMEMANGLE(enz_active_read_xz_rl_fwd),
+    (void *)FC_NAMEMANGLE(enz_active_read_xz_rl_rev),
+};
+
+void FC_NAMEMANGLE(active_write_xz_rl)();
+ENZ_ACTIVE_WRITE_3D_RL_RULE(FC_NAMEMANGLE(enz_active_write_xz_rl_fwd));
+ENZ_ACTIVE_WRITE_3D_RL_RULE(FC_NAMEMANGLE(enz_active_write_xz_rl_rev));
+
+__attribute__((used)) void *__enzyme_register_gradient_active_write_xz_rl[3] = {
+    (void *)FC_NAMEMANGLE(active_write_xz_rl),
+    (void *)FC_NAMEMANGLE(enz_active_write_xz_rl_fwd),
+    (void *)FC_NAMEMANGLE(enz_active_write_xz_rl_rev),
+};
+
+void FC_NAMEMANGLE(active_read_yz_rl)();
+ENZ_ACTIVE_READ_3D_RL_RULE(FC_NAMEMANGLE(enz_active_read_yz_rl_fwd));
+ENZ_ACTIVE_READ_3D_RL_RULE(FC_NAMEMANGLE(enz_active_read_yz_rl_rev));
+
+__attribute__((used)) void *__enzyme_register_gradient_active_read_yz_rl[3] = {
+    (void *)FC_NAMEMANGLE(active_read_yz_rl),
+    (void *)FC_NAMEMANGLE(enz_active_read_yz_rl_fwd),
+    (void *)FC_NAMEMANGLE(enz_active_read_yz_rl_rev),
+};
+
+void FC_NAMEMANGLE(active_write_yz_rl)();
+ENZ_ACTIVE_WRITE_3D_RL_RULE(FC_NAMEMANGLE(enz_active_write_yz_rl_fwd));
+ENZ_ACTIVE_WRITE_3D_RL_RULE(FC_NAMEMANGLE(enz_active_write_yz_rl_rev));
+
+__attribute__((used)) void *__enzyme_register_gradient_active_write_yz_rl[3] = {
+    (void *)FC_NAMEMANGLE(active_write_yz_rl),
+    (void *)FC_NAMEMANGLE(enz_active_write_yz_rl_fwd),
+    (void *)FC_NAMEMANGLE(enz_active_write_yz_rl_rev),
+};
