@@ -24,6 +24,9 @@ rm -rf "$dir/build_enz" "$dir/run_enz"
 mkdir -p "$dir/build_enz" "$dir/run_enz"
 
 cd "$dir/build_enz"
+# experiments whose preprocessed source extends beyond column 72
+# (bottom_ctrl_5x5) say so in build/genmake_local; take only that setting
+grep -s "^USE_EXTENDED_SRC=" "$dir/build/genmake_local" > genmake_local || true
 "$root/tools/genmake2" -rootdir "$root" -mods ../code_enz -enzyme \
   -of "$root/tools/build_options/linux_amd64_flang"
 make depend
