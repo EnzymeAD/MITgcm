@@ -11,6 +11,7 @@
  * object file only into the link.
  */
 #include "FC_NAMEMANGLE.h"
+#include "PACKAGES_CONFIG.h"
 
 #include <stddef.h>
 
@@ -104,3 +105,37 @@ __attribute__((used)) void *__enzyme_register_gradient_active_write_yz_rl[3] = {
     (void *)FC_NAMEMANGLE(enz_active_write_yz_rl_fwd),
     (void *)FC_NAMEMANGLE(enz_active_write_yz_rl_rev),
 };
+
+#ifdef ALLOW_PROFILES
+/* pkg/profiles active I/O (enzyme_rules_profiles.F): the arguments of
+ * ACTIVE_READ_PROFILE (11) and ACTIVE_WRITE_PROFILE (10, without lAdInit),
+ * each followed by its shadow. */
+#define ENZ_ACTIVE_READ_PROFILE_RULE(f)                                        \
+  void f(void *, void *, void *, void *, void *, void *, void *, void *,      \
+         void *, void *, void *, void *, void *, void *, void *, void *,      \
+         void *, void *, void *, void *, void *, void *)
+#define ENZ_ACTIVE_WRITE_PROFILE_RULE(f)                                       \
+  void f(void *, void *, void *, void *, void *, void *, void *, void *,      \
+         void *, void *, void *, void *, void *, void *, void *, void *,      \
+         void *, void *, void *, void *)
+
+void FC_NAMEMANGLE(active_read_profile)();
+ENZ_ACTIVE_READ_PROFILE_RULE(FC_NAMEMANGLE(enz_active_read_profile_fwd));
+ENZ_ACTIVE_READ_PROFILE_RULE(FC_NAMEMANGLE(enz_active_read_profile_rev));
+
+__attribute__((used)) void *__enzyme_register_gradient_active_read_profile[3] = {
+    (void *)FC_NAMEMANGLE(active_read_profile),
+    (void *)FC_NAMEMANGLE(enz_active_read_profile_fwd),
+    (void *)FC_NAMEMANGLE(enz_active_read_profile_rev),
+};
+
+void FC_NAMEMANGLE(active_write_profile)();
+ENZ_ACTIVE_WRITE_PROFILE_RULE(FC_NAMEMANGLE(enz_active_write_profile_fwd));
+ENZ_ACTIVE_WRITE_PROFILE_RULE(FC_NAMEMANGLE(enz_active_write_profile_rev));
+
+__attribute__((used)) void *__enzyme_register_gradient_active_write_profile[3] = {
+    (void *)FC_NAMEMANGLE(active_write_profile),
+    (void *)FC_NAMEMANGLE(enz_active_write_profile_fwd),
+    (void *)FC_NAMEMANGLE(enz_active_write_profile_rev),
+};
+#endif /* ALLOW_PROFILES */
