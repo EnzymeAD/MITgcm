@@ -25,7 +25,7 @@ env:
   # Keep in sync with EnzymeAD/Enzyme .github/workflows/enzyme-mlir.yml.
   LLVM_REF: df0a91f644efaba8b2d75d6c473a2dc16e55f019
   ENZYME_REPO: EnzymeAD/Enzyme
-  ENZYME_REF: claude/project-thread-0hjwi0
+  ENZYME_REF: vc/mitgcm-local
 
 jobs:
   enzyme:
