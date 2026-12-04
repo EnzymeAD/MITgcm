@@ -48,3 +48,18 @@ __attribute__((used)) void *__enzyme_register_gradient_active_write_3d_rl[3] = {
     (void *)FC_NAMEMANGLE(enz_active_write_3d_rl_fwd),
     (void *)FC_NAMEMANGLE(enz_active_write_3d_rl_rev),
 };
+
+/* CG2D: its 8 arguments, each followed by its shadow (no CHARACTER). */
+#define ENZ_CG2D_RULE(f)                                                       \
+  void f(void *, void *, void *, void *, void *, void *, void *, void *,      \
+         void *, void *, void *, void *, void *, void *, void *, void *)
+
+void FC_NAMEMANGLE(cg2d)();
+ENZ_CG2D_RULE(FC_NAMEMANGLE(enz_cg2d_fwd));
+ENZ_CG2D_RULE(FC_NAMEMANGLE(enz_cg2d_rev));
+
+__attribute__((used)) void *__enzyme_register_gradient_cg2d[3] = {
+    (void *)FC_NAMEMANGLE(cg2d),
+    (void *)FC_NAMEMANGLE(enz_cg2d_fwd),
+    (void *)FC_NAMEMANGLE(enz_cg2d_rev),
+};
