@@ -44,6 +44,3 @@ void FC_NAMEMANGLE(enz_tape_pop_bytes)(void *var, const int *nBytes) {
   enz_tape_size -= n;
   memcpy(var, enz_tape + enz_tape_size, n);
 }
-
-/* ENZ_TAPE_BYTES_USED( n ): bytes on the tape (0 after a complete reverse) */
-void FC_NAMEMANGLE(enz_tape_bytes_used)(long long *n) { *n = (long long)enz_tape_size; }

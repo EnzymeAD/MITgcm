@@ -26,7 +26,6 @@ CEOP
       IMPLICIT NONE
 #include "SIZE.h"
 #include "EEPARAMS.h"
-#include "PARAMS.h"
 
 C     !INPUT/OUTPUT PARAMETERS:
       _RL     myTime
