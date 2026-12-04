@@ -42,6 +42,7 @@ autodiff	+mdsio
 ctrl		+mdsio
 ecco		+mdsio		+cal
 tapenade	+autodiff
+enzyme		+autodiff
 grdchk		+autodiff	+cost		+ctrl
 showflops	+runclock
 steep_icecavity	+shelfice
