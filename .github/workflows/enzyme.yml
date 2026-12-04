@@ -28,8 +28,10 @@ env:
   ENZYME_REPO: EnzymeAD/Enzyme
   # ThinLTO (tools/build_options/linux_amd64_flang) needs the Enzyme
   # registration registry and implicit shadows of EnzymeAD/Enzyme#3983
-  # (on #3979 and #3438). Return to main once they are merged.
-  ENZYME_REF: vc/thinlto-implicit-shadows-pr
+  # (on #3979 and #3438), and the types of COMMON blocks in the ThinLTO
+  # backend (vc/thinlto-global-types, on #3983). Return to main once they
+  # are merged.
+  ENZYME_REF: vc/thinlto-global-types
 
 jobs:
   enzyme:
