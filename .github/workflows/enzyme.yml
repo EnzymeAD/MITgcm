@@ -30,7 +30,7 @@ env:
 jobs:
   enzyme:
     name: Enzyme + flang
-    runs-on: linux-x86-n2-32
+    runs-on: linux-x86-n4-32
     timeout-minutes: 500
     container:
       image: ubuntu:24.04
