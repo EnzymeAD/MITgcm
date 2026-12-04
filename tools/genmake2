@@ -3620,12 +3620,16 @@ enz_adj_exe_target:
 	@-rm -f ad_config.template
 	\$(MAKE) -f \$(MAKEFILE) \$(EXE_ENZ_ADJ)
 
-enzyme_inactive_flow.c: \$(OBJFILES) \$(AD_FLOW_FILES)
-	$BASH\$(TOOLSDIR)/enzyme_inactive_from_flow \$(LLVM_NM) \$(AD_FLOW_FILES) \$(OBJFILES) > \$@
+# All Enzyme registrations in one object file: with ThinLTO, Enzyme carries
+# those of one object file only into the link.
+enzyme_registrations.c: \$(OBJFILES) \$(AD_FLOW_FILES) enzyme_rules.h enzyme_inactive.h
+	@echo '#include "enzyme_rules.h"' > \$@
+	@echo '#include "enzyme_inactive.h"' >> \$@
+	$BASH\$(TOOLSDIR)/enzyme_inactive_from_flow \$(LLVM_NM) \$(AD_FLOW_FILES) \$(OBJFILES) >> \$@
 
-\$(EXE_ENZ_ADJ): \$(SPECIAL_FILES) \$(F90_SRC_FILES) \$(F77_SRC_FILES) \$(C_SRC_FILES) \$(H_SRC_FILES) \$(OBJFILES) \$(EMBEDDED_FILES) enzyme_inactive_flow.o
+\$(EXE_ENZ_ADJ): \$(SPECIAL_FILES) \$(F90_SRC_FILES) \$(F77_SRC_FILES) \$(C_SRC_FILES) \$(H_SRC_FILES) \$(OBJFILES) \$(EMBEDDED_FILES) enzyme_registrations.o
 	@echo Creating \$@ ...
-	\$(LINK) -o \$@ \$(FFLAGS) \$(FOPTIM) \$(OBJFILES) enzyme_inactive_flow.o \$(LIBS)
+	\$(LINK) -o \$@ \$(FFLAGS) \$(FOPTIM) \$(OBJFILES) enzyme_registrations.o \$(LIBS)
 
 # ============ end ENZYME specific section ==============
 

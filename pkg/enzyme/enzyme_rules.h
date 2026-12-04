@@ -5,6 +5,10 @@
  * the primal routine, its augmented forward pass and its reverse pass
  * (enzyme_rules_*.F), and uses the rule instead of differentiating the
  * routine.
+ *
+ * Included, with enzyme_inactive.h, by the enzyme_registrations.c that the
+ * build generates: with ThinLTO, Enzyme carries the registrations of one
+ * object file only into the link.
  */
 #include "FC_NAMEMANGLE.h"
 

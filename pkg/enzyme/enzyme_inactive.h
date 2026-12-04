@@ -1,7 +1,8 @@
 /*
  * MITgcm routines that do not affect derivatives, in addition to those the
  * TAF flow files declare passive (the build generates their registrations
- * with tools/enzyme_inactive_from_flow).
+ * with tools/enzyme_inactive_from_flow into enzyme_registrations.c, which
+ * includes this file and enzyme_rules.h).
  *
  * Each entry registers the routine with Enzyme at link time through two
  * globals that Enzyme reads and then removes:
