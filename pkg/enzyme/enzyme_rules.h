@@ -12,9 +12,20 @@
  */
 #include "FC_NAMEMANGLE.h"
 
+#include <stddef.h>
+
+/* The rules take the arguments of ACTIVE_READ_3D_RL, each followed by its
+ * shadow (all by reference), then the hidden lengths of the CHARACTER*(*)
+ * argument and of its shadow.  With ThinLTO, Enzyme checks the rules against
+ * these prototypes, not against their Fortran definitions. */
+#define ENZ_ACTIVE_READ_3D_RL_RULE(f)                                          \
+  void f(void *, void *, void *, void *, void *, void *, void *, void *,      \
+         void *, void *, void *, void *, void *, void *, void *, void *,      \
+         void *, void *, void *, void *, size_t, size_t)
+
 void FC_NAMEMANGLE(active_read_3d_rl)();
-void FC_NAMEMANGLE(enz_active_read_3d_rl_fwd)();
-void FC_NAMEMANGLE(enz_active_read_3d_rl_rev)();
+ENZ_ACTIVE_READ_3D_RL_RULE(FC_NAMEMANGLE(enz_active_read_3d_rl_fwd));
+ENZ_ACTIVE_READ_3D_RL_RULE(FC_NAMEMANGLE(enz_active_read_3d_rl_rev));
 
 __attribute__((used)) void *__enzyme_register_gradient_active_read_3d_rl[3] = {
     (void *)FC_NAMEMANGLE(active_read_3d_rl),
