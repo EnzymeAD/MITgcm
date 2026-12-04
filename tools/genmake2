@@ -3605,9 +3605,9 @@ if test "x$ENZYME" != x ; then
 
 cat >>$MAKEFILE <<EOF
 # ============ begin ENZYME specific section ==============
-# The adjoint is built by Enzyme in the (full-LTO) link of the forward
-# objects: pkg/enzyme differentiates THE_MAIN_LOOP.  The routines that the
-# TAF flow files declare passive are made inactive.
+# The adjoint is built by Enzyme in the LTO link of the forward objects:
+# pkg/enzyme differentiates THE_MAIN_LOOP.  The routines that the TAF flow
+# files declare passive are made inactive.
 
 EXE_ENZ_ADJ = \$(EXECUTABLE)_enz_adj
 LLVM_NM = ${LLVM_NM}
