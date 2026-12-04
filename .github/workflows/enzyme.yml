@@ -5,7 +5,8 @@ name: Enzyme
 # plugin FlangEnzyme (and FlangEnzyme-<v>.cfg, which also loads Enzyme into
 # lld for -flto), and FlangEnzymeMLIR, which FlangEnzyme loads to carry the
 # Fortran types of FIR to Enzyme's type analysis. Then runs Enzyme's FIR
-# type-annotation tests and the MITgcm adjoint test (pkg/enzyme).
+# type-annotation tests and the MITgcm adjoint test (pkg/enzyme), built
+# with ThinLTO.
 
 on:
   push:
@@ -25,7 +26,10 @@ env:
   # Keep in sync with EnzymeAD/Enzyme .github/workflows/enzyme-mlir.yml.
   LLVM_REF: 939349d63c9f68c22d1ee6a8c18037de5c615a04
   ENZYME_REPO: EnzymeAD/Enzyme
-  ENZYME_REF: main
+  # ThinLTO (tools/build_options/linux_amd64_flang) needs the Enzyme
+  # registration registry and implicit shadows of EnzymeAD/Enzyme#3983
+  # (on #3979 and #3438). Return to main once they are merged.
+  ENZYME_REF: vc/thinlto-implicit-shadows-pr
 
 jobs:
   enzyme:
