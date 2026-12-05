@@ -2,3 +2,4 @@
 # (.github/workflows/enzyme.yml) checks against the TAF gradient check.
 # One experiment per line: NAME [TOLERANCE]  (default tolerance 1e-8)
 tutorial_tracer_adjsens
+tutorial_global_oce_optim

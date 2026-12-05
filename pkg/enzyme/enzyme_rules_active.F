@@ -152,3 +152,95 @@ CEOP
 
       RETURN
       END
+
+CBOP
+C     !ROUTINE: ENZ_ACTIVE_WRITE_3D_RL_FWD
+C     !INTERFACE:
+      SUBROUTINE ENZ_ACTIVE_WRITE_3D_RL_FWD(
+     &     activeVar_file, dactiveVar_file,
+     &     active_var, dactive_var,
+     &     globalFile, dglobalFile,
+     &     useCurrentDir, duseCurrentDir,
+     &     iRec, diRec,
+     &     myNr, dmyNr,
+     &     theSimulationMode, dtheSimulationMode,
+     &     myOptimIter, dmyOptimIter,
+     &     myThid, dmyThid )
+C     !DESCRIPTION:
+C     Augmented forward pass of ACTIVE_WRITE_3D_RL: the plain write, and tape
+C     its file name and record for the reverse pass.
+CEOP
+      IMPLICIT NONE
+#include "SIZE.h"
+#include "EEPARAMS.h"
+      CHARACTER*(*) activeVar_file, dactiveVar_file
+      INTEGER myNr, dmyNr
+      _RL     active_var(*), dactive_var(*)
+      LOGICAL globalFile, dglobalFile
+      LOGICAL useCurrentDir, duseCurrentDir
+      INTEGER iRec, diRec
+      INTEGER theSimulationMode, dtheSimulationMode
+      INTEGER myOptimIter, dmyOptimIter
+      INTEGER myThid, dmyThid
+      CHARACTER*(MAX_LEN_FNAM) tFile
+      LOGICAL tAdInit
+
+      CALL ACTIVE_WRITE_3D_RL(
+     &     activeVar_file, active_var, globalFile,
+     &     useCurrentDir, iRec, myNr,
+     &     theSimulationMode, myOptimIter, myThid )
+      tFile = activeVar_file
+      tAdInit = .FALSE.
+      CALL ENZ_ACTIVE_TAPE( .TRUE., tFile, globalFile, useCurrentDir,
+     &     tAdInit, iRec, myNr, theSimulationMode, myOptimIter )
+
+      RETURN
+      END
+
+CBOP
+C     !ROUTINE: ENZ_ACTIVE_WRITE_3D_RL_REV
+C     !INTERFACE:
+      SUBROUTINE ENZ_ACTIVE_WRITE_3D_RL_REV(
+     &     activeVar_file, dactiveVar_file,
+     &     active_var, dactive_var,
+     &     globalFile, dglobalFile,
+     &     useCurrentDir, duseCurrentDir,
+     &     iRec, diRec,
+     &     myNr, dmyNr,
+     &     theSimulationMode, dtheSimulationMode,
+     &     myOptimIter, dmyOptimIter,
+     &     myThid, dmyThid )
+C     !DESCRIPTION:
+C     Reverse pass of ACTIVE_WRITE_3D_RL: read the adjoint of active_var
+C     back from the adjoint file and reset it there (as TAF's
+C     adactive_write_*).
+CEOP
+      IMPLICIT NONE
+#include "SIZE.h"
+#include "EEPARAMS.h"
+      CHARACTER*(*) activeVar_file, dactiveVar_file
+      INTEGER myNr, dmyNr
+      _RL     active_var(*), dactive_var(*)
+      LOGICAL globalFile, dglobalFile
+      LOGICAL useCurrentDir, duseCurrentDir
+      INTEGER iRec, diRec
+      INTEGER theSimulationMode, dtheSimulationMode
+      INTEGER myOptimIter, dmyOptimIter
+      INTEGER myThid, dmyThid
+      CHARACTER*(MAX_LEN_FNAM) tFile
+      LOGICAL tGlobal, tCurrentDir, tAdInit
+      INTEGER tRec, tNr, tMode, tOptimIter
+      CHARACTER*(2) adpref
+      CHARACTER*(MAX_LEN_FNAM) adfname
+
+      CALL ENZ_ACTIVE_TAPE( .FALSE., tFile, tGlobal, tCurrentDir,
+     &     tAdInit, tRec, tNr, tMode, tOptimIter )
+      adpref = 'ad'
+      CALL ADD_PREFIX( adpref, tFile, adfname )
+      CALL ACTIVE_WRITE_3D_RL(
+     &     adfname, dactive_var, tGlobal,
+     &     tCurrentDir, tRec, tNr,
+     &     REVERSE_SIMULATION, tOptimIter, myThid )
+
+      RETURN
+      END
