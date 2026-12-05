@@ -1,0 +1,4 @@
+# Verification experiments whose Enzyme adjoint the Enzyme workflow
+# (.github/workflows/enzyme.yml) checks against the TAF gradient check.
+# One experiment per line: NAME [TOLERANCE]  (default tolerance 1e-8)
+tutorial_tracer_adjsens
