@@ -33,8 +33,12 @@ cd "$dir/run_enz"
 cp -r ../input_enz/* .
 if test -x prepare_run ; then ./prepare_run ; fi
 ln -sf ../build_enz/mitgcmuv_enz_adj .
-# flang keeps large local arrays on the stack
-ulimit -s unlimited
+# flang keeps large local arrays on the stack (isomip needs more than 8 MB).
+# Use a large finite limit and log it: the run still crashed on the CI
+# runners even after "ulimit -s unlimited".
+echo "stack limit: soft $(ulimit -s) hard $(ulimit -Hs)"
+ulimit -s 4194304 || ulimit -s "$(ulimit -Hs)"
+echo "stack limit for the run: $(ulimit -s)"
 ./mitgcmuv_enz_adj > output.txt 2>&1 || { tail -n 40 output.txt; exit 1; }
 
 # "(PID.TID 0000.0001) grdchk output (g):  Id  FC1-FC2/(2*EPS)  ADJ GRAD(FC)
