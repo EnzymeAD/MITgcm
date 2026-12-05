@@ -14,3 +14,4 @@ global_ocean.90x40x15
 bottom_ctrl_5x5 1e-5
 # hs94: wrong gradient under ThinLTO, under investigation.
 !hs94.1x64x5
+global_ocean.cs32x15
