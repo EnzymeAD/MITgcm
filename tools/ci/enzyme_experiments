@@ -23,3 +23,5 @@ global_oce_latlon - - w_exf
 obcs_ctrl
 1D_ocean_ice_column
 tutorial_global_oce_biogeo
+# bling: the Enzyme gradient matches Tapenade's to 1e-7 and TAF's to 7.5e-7.
+global_oce_biogeo_bling 1e-6
