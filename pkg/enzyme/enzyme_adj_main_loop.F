@@ -36,12 +36,19 @@ C     !LOCAL VARIABLES:
       EXTERNAL ENZYME_FC
       _RL     cost, adcost
       CHARACTER*(MAX_LEN_MBUF) msgBuf
+C     enzyme_strong_zero (a zero adjoint times inf or NaN is zero):
+C     MITgcm guards divisions by masks, IF (x.NE.0) r = 1/x, which LLVM
+C     turns into a select that evaluates 1/x also at land points.
+      INTEGER enzStrongZero
+      COMMON /enzyme_strong_zero/ enzStrongZero
+      BIND(C, name='enzyme_strong_zero') :: /enzyme_strong_zero/
 
 #ifdef ALLOW_ADJOINT_RUN
 C     d fc / d fc = 1
       cost   = 0. _d 0
       adcost = 1. _d 0
       CALL enzyme_autodiff( ENZYME_FC,
+     &     enzStrongZero,
      &     enzyme_dup,   cost, adcost,
      &     enzyme_const, myTime,
      &     enzyme_const, myIter,
