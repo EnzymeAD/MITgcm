@@ -14,8 +14,7 @@ global_ocean.90x40x15
 # flips its iteration count and moves the Enzyme gradient by up to
 # 5.3e-6, so it can match TAF's only to round-off of that size.
 bottom_ctrl_5x5 1e-5
-# hs94: wrong gradient under ThinLTO, under investigation.
-!hs94.1x64x5
+hs94.1x64x5
 global_ocean.cs32x15
 offline_exf_seaice
 global_oce_latlon
