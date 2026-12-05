@@ -20,3 +20,4 @@ global_ocean.cs32x15
 offline_exf_seaice
 global_oce_latlon
 global_oce_latlon - - w_exf
+obcs_ctrl
