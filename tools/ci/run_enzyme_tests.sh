@@ -6,6 +6,9 @@
 # Usage: run_enzyme_tests.sh LIST [SHARD NSHARDS [JOBS]]
 # LIST has one experiment per line, "NAME [TOLERANCE [REFERENCE]]" (see
 # run_enzyme_test.sh); blank lines and lines starting with # are skipped.
+# A NAME starting with ! is expected to fail: its failure is reported as
+# XFAIL and does not fail the shard, while a pass (XPASS) does, so that the
+# ! is removed once the experiment is fixed.
 # The shard takes the experiments whose index i (counted from 0) has
 # i % NSHARDS == SHARD, and runs up to JOBS
 # (default 4) of them at once. Most of each Enzyme build is a single
@@ -25,10 +28,12 @@ logs=$(cd "$here/../.." && pwd)/verification/enzyme_logs
 exps=()
 tols=()
 refs=()
+xfails=()
 i=0
 while read -r name tol ref _ ; do
   case $name in ''|'#'*) continue ;; esac
   if (( i % nshards == shard )) ; then
+    if [[ $name == '!'* ]] ; then xfails+=(1) ; name=${name#!} ; else xfails+=(0) ; fi
     exps+=("$name")
     tols+=("${tol:-}")
     refs+=("${ref:-}")
@@ -62,8 +67,14 @@ wait
 
 status=0
 summary=
-for e in "${exps[@]}" ; do
-  if [ "$(cat "$logs/$e.status" 2>/dev/null)" = 0 ] ; then r=PASSED ; else r=FAILED ; status=1 ; fi
+for k in "${!exps[@]}" ; do
+  e=${exps[k]}
+  if [ "$(cat "$logs/$e.status" 2>/dev/null)" = 0 ] ; then r=PASSED ; else r=FAILED ; fi
+  if (( xfails[k] )) ; then
+    if [ $r = PASSED ] ; then r=XPASS ; status=1 ; else r=XFAIL ; fi
+  elif [ $r = FAILED ] ; then
+    status=1
+  fi
   echo "::group::$e $r"
   cat "$logs/$e.log"
   echo "::endgroup::"

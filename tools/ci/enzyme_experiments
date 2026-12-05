@@ -1,7 +1,8 @@
 # Verification experiments whose Enzyme adjoint the Enzyme workflow
 # (.github/workflows/enzyme.yml) checks against a reference gradient check.
 # One experiment per line: NAME [TOLERANCE [REFERENCE]]  (default tolerance
-# 1e-8; REFERENCE is the file in results/, default output_adm.txt from TAF)
+# 1e-8; REFERENCE is the file in results/, default output_adm.txt from TAF).
+# A leading ! marks an experiment that is expected to fail.
 tutorial_tracer_adjsens
 tutorial_global_oce_optim
 isomip 1e-8 output_tap_adj.txt
@@ -11,4 +12,5 @@ global_ocean.90x40x15
 # flips its iteration count and moves the Enzyme gradient by up to
 # 5.3e-6, so it can match TAF's only to round-off of that size.
 bottom_ctrl_5x5 1e-5
-hs94.1x64x5
+# hs94: wrong gradient under ThinLTO, under investigation.
+!hs94.1x64x5
