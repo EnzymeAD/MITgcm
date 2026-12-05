@@ -5,9 +5,10 @@ name: Enzyme
 # LLVM_REPO), and Enzyme with its flang plugins: the pass plugin
 # FlangEnzyme (and FlangEnzyme-<v>.cfg, which also loads Enzyme into
 # lld for -flto), and FlangEnzymeMLIR, which FlangEnzyme loads to carry the
-# Fortran types of FIR to Enzyme's type analysis. Then runs Enzyme's FIR
-# type-annotation tests and the MITgcm adjoint test (pkg/enzyme), built
-# with ThinLTO.
+# Fortran types of FIR to Enzyme's type analysis, and runs Enzyme's FIR
+# type-annotation tests. The installs go to the GCP cache, and the test
+# jobs build and check the MITgcm adjoints (pkg/enzyme, ThinLTO) of the
+# experiments in tools/ci/enzyme_experiments, split into shards.
 
 on:
   push:
@@ -38,14 +39,20 @@ env:
   # backend (vc/thinlto-global-types, on #3983). Return to main once they
   # are merged.
   ENZYME_REF: vc/thinlto-global-types
+  # Experiments each test job builds at once. One ThinLTO link of an
+  # adjoint takes ~16 min, almost all of it in the one backend that
+  # Enzyme differentiates, and ~10 GB.
+  ENZYME_TEST_JOBS: 4
 
 jobs:
-  enzyme:
-    name: Enzyme + flang
+  toolchain:
+    name: LLVM + Enzyme
     runs-on: linux-x86-n4-32
-    timeout-minutes: 500
+    timeout-minutes: 300
     container:
       image: ubuntu:24.04
+    outputs:
+      enzyme-key: ${{ steps.key.outputs.enzyme-key }}
 
     steps:
       - name: Install dependencies
@@ -58,12 +65,6 @@ jobs:
           pip3 install --break-system-packages lit 'cmake>=3.31,<4'
           cmake --version
 
-      - name: Checkout MITgcm
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          path: MITgcm
-
       - name: Checkout LLVM
         uses: actions/checkout@v4
         with:
@@ -73,6 +74,7 @@ jobs:
           path: llvm-project
 
       - name: Checkout Enzyme
+        id: enzyme
         uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -87,6 +89,14 @@ jobs:
           echo "BASE_DIR=${GITHUB_WORKSPACE}" >> "$GITHUB_ENV"
           echo "LLVM_PREFIX=${GITHUB_WORKSPACE}/llvm-install" >> "$GITHUB_ENV"
           echo "ENZYME_PREFIX=${GITHUB_WORKSPACE}/enzyme-install" >> "$GITHUB_ENV"
+
+      # The test jobs restore this exact Enzyme install, so a later push to
+      # ENZYME_REF during the run does not mix two Enzymes.
+      - name: Enzyme cache key
+        id: key
+        run: >-
+          echo "enzyme-key=mitgcm-enzyme-${LLVM_REF}-${{ steps.enzyme.outputs.commit }}"
+          >> "$GITHUB_OUTPUT"
 
       - name: Cache LLVM
         id: cache-llvm
@@ -116,8 +126,19 @@ jobs:
           ninja -C llvm-build install
           rm -rf llvm-build
 
+      # Saved (post step) only when the job succeeds, so an Enzyme whose
+      # FIR tests fail is not reused.
+      - name: Cache Enzyme
+        id: cache-enzyme
+        uses: wsmoses/gcp-cache@de1c6ace48843c74192d90af6117e5d131ebc21a # main
+        with:
+          path: ${{ env.BASE_DIR }}/enzyme-install
+          key: ${{ steps.key.outputs.enzyme-key }}
+          gcp-bucket: enzyme-ci-transient
+          gcp-prefix: enzyme-mitgcm/
+
       - name: Build Enzyme
-        id: build
+        if: steps.cache-enzyme.outputs.cache-hit != 'true'
         run: |
           cmake -S Enzyme/enzyme -B enzyme-build -GNinja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -132,18 +153,74 @@ jobs:
           ninja -C enzyme-build install
 
       - name: Enzyme FIR type-annotation tests
+        if: steps.cache-enzyme.outputs.cache-hit != 'true'
         run: ninja -C enzyme-build check-enzymemlir-fir
 
-      - name: MITgcm adjoint test (tutorial_tracer_adjsens)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+  test:
+    name: MITgcm adjoints (shard ${{ matrix.shard }})
+    needs: toolchain
+    runs-on: linux-x86-n4-32
+    timeout-minutes: 300
+    container:
+      image: ubuntu:24.04
+    strategy:
+      fail-fast: false
+      # Every shard is one more n4-32 runner per push.
+      max-parallel: 3
+      matrix:
+        shard: [0, 1, 2]
+
+    steps:
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates \
+            binutils gcc g++ make perl procps zlib1g-dev
+
+      - name: Checkout MITgcm
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: MITgcm
+
+      - name: Set paths
+        run: |
+          echo "BASE_DIR=${GITHUB_WORKSPACE}" >> "$GITHUB_ENV"
+          echo "LLVM_PREFIX=${GITHUB_WORKSPACE}/llvm-install" >> "$GITHUB_ENV"
+          echo "ENZYME_PREFIX=${GITHUB_WORKSPACE}/enzyme-install" >> "$GITHUB_ENV"
+
+      - name: Restore LLVM
+        uses: wsmoses/gcp-cache@de1c6ace48843c74192d90af6117e5d131ebc21a # main
+        with:
+          path: ${{ env.BASE_DIR }}/llvm-install
+          key: mitgcm-llvm-flang-${{ env.LLVM_REPO }}-${{ env.LLVM_REF }}
+          gcp-bucket: enzyme-ci-transient
+          gcp-prefix: enzyme-mitgcm/
+          fail-on-cache-miss: true
+
+      - name: Restore Enzyme
+        uses: wsmoses/gcp-cache@de1c6ace48843c74192d90af6117e5d131ebc21a # main
+        with:
+          path: ${{ env.BASE_DIR }}/enzyme-install
+          key: ${{ needs.toolchain.outputs.enzyme-key }}
+          gcp-bucket: enzyme-ci-transient
+          gcp-prefix: enzyme-mitgcm/
+          fail-on-cache-miss: true
+
+      - name: MITgcm adjoint tests
         run: |
           export FC="$LLVM_PREFIX/bin/flang" CC="$LLVM_PREFIX/bin/clang"
-          MITgcm/tools/ci/run_enzyme_test.sh tutorial_tracer_adjsens
+          MITgcm/tools/ci/run_enzyme_tests.sh \
+            MITgcm/tools/ci/enzyme_experiments \
+            ${{ strategy.job-index }} ${{ strategy.job-total }} \
+            "$ENZYME_TEST_JOBS"
 
       - name: Upload test output
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: enzyme-test-output
-          path: MITgcm/verification/tutorial_tracer_adjsens/run_enz/output.txt
+          name: enzyme-test-output-${{ matrix.shard }}
+          path: |
+            MITgcm/verification/enzyme_logs/
+            MITgcm/verification/*/run_enz/output.txt
           if-no-files-found: ignore
