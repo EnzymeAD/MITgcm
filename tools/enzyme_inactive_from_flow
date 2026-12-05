@@ -3,7 +3,7 @@
 # Generate C registrations that make the routines TAF treats as passive
 # inactive for Enzyme.
 #
-# Usage: enzyme_inactive_from_flow LLVM_NM FILE... > enzyme_inactive_flow.c
+# Usage: enzyme_inactive_from_flow LLVM_NM FILE... >> enzyme_registrations.c
 #   FILE: TAF flow files (*.flow) and the (LLVM bitcode) objects of the build
 #
 # A subroutine declared in a flow file ("CADJ SUBROUTINE name ...") without

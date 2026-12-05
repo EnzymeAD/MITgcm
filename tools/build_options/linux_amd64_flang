@@ -27,7 +27,9 @@
 #  Enzyme (pkg/enzyme): set ENZYME_PREFIX to an Enzyme install built with
 #  -DENZYME_FLANG=ON -DENZYME_FORTRAN=ON for the same LLVM as flang. The whole
 #  program is then compiled to bitcode and differentiated by Enzyme in the
-#  LTO link (FlangEnzyme-<v>.cfg loads Enzyme into flang and lld).
+#  LTO link (FlangEnzyme-<v>.cfg loads Enzyme into flang and lld). The link
+#  is ThinLTO; for one full-LTO module instead:
+#     > export ENZYME_LTO=full
 #     > export ENZYME_PREFIX=/path/to/enzyme/install
 #
 # OpenMP : needs the LLVM OpenMP runtime (e.g. libomp-23-dev)
@@ -126,11 +128,36 @@ if test "x$ENZYME_PREFIX" != x ; then
     echo "no \$ENZYME_PREFIX/lib/FlangEnzyme-*.cfg, aborting"
     exit 1
   fi
-  #- enzyme.mod for pkg/enzyme; Enzyme runs in the full-LTO link
+  #- Enzyme runs in the LTO link.  With ThinLTO (the default) it runs in
+  #  the backend of the object that calls enzyme_autodiff, into which the
+  #  link imports the routines to differentiate; ENZYME_LTO=full
+  #  differentiates the whole program as one module instead.
+  ENZYME_LTO=${ENZYME_LTO:-thin}
+  #- enzyme.mod for pkg/enzyme
   FFLAGS="$FFLAGS -I$ENZYME_PREFIX/include/EnzymeFortran"
-  FFLAGS="$FFLAGS --config=$ENZYME_CFG -flto=full"
+  FFLAGS="$FFLAGS --config=$ENZYME_CFG -flto=$ENZYME_LTO"
   F90FLAGS=$FFLAGS
-  CFLAGS="$CFLAGS -flto=full"
+  CFLAGS="$CFLAGS -flto=$ENZYME_LTO"
+  if test "x$ENZYME_LTO" = xthin ; then
+    #- the custom rules and inactive routines that pkg/enzyme registers in
+    #  C reach that backend only if Enzyme sees them at compile time, in
+    #  the optimization pipeline that -O0 skips
+    ENZYME_V=`basename $ENZYME_CFG .cfg | sed 's/^FlangEnzyme-//'`
+    CFLAGS="-O1 -flto=thin -fpass-plugin=$ENZYME_PREFIX/lib/ClangEnzyme-$ENZYME_V.so"
+    #- import every routine that the differentiated code calls, however
+    #  large, into that backend only: Enzyme marks those calls critical,
+    #  and with -import-critical-callees the callees of an imported
+    #  routine are critical too (needs llvm/llvm-project#229540 and
+    #  #248573; with an LLVM without them use
+    #  -Wl,-mllvm,-import-instr-limit=1000000, which raises the limit
+    #  for every object)
+    LIBS="$LIBS -Wl,-mllvm,-import-critical-callees"
+    LIBS="$LIBS -Wl,-mllvm,-import-critical-multiplier=10000"
+    #- the ThinLTO backend re-optimizes cg2d.f at -O3 into a loop with
+    #  thousands of memory accesses, and LoopLoadElimination then runs for
+    #  hours; a lower unroll threshold avoids that loop
+    LIBS="$LIBS -Wl,-mllvm,-unroll-threshold=150"
+  fi
   LIBS="$LIBS -L$ENZYME_PREFIX/lib -Wl,-rpath,$ENZYME_PREFIX/lib -lEnzymeFortran"
   #- the model state lives in COMMON blocks, which Enzyme treats as inactive
   #  unless global activity analysis is on

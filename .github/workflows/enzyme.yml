@@ -1,11 +1,13 @@
 name: Enzyme
 
 # Builds LLVM (clang, flang with plugin support, mlir, lld) at the commit
-# Enzyme's own MLIR CI pins, and Enzyme with its flang plugins: the pass
-# plugin FlangEnzyme (and FlangEnzyme-<v>.cfg, which also loads Enzyme into
+# Enzyme's own MLIR CI pins (plus two ThinLTO import fixes, see
+# LLVM_REPO), and Enzyme with its flang plugins: the pass plugin
+# FlangEnzyme (and FlangEnzyme-<v>.cfg, which also loads Enzyme into
 # lld for -flto), and FlangEnzymeMLIR, which FlangEnzyme loads to carry the
 # Fortran types of FIR to Enzyme's type analysis. Then runs Enzyme's FIR
-# type-annotation tests and the MITgcm adjoint test (pkg/enzyme).
+# type-annotation tests and the MITgcm adjoint test (pkg/enzyme), built
+# with ThinLTO.
 
 on:
   push:
@@ -23,9 +25,19 @@ permissions:
 
 env:
   # Keep in sync with EnzymeAD/Enzyme .github/workflows/enzyme-mlir.yml.
-  LLVM_REF: 939349d63c9f68c22d1ee6a8c18037de5c615a04
+  # ThinLTO imports the call tree of the differentiated code with
+  # llvm/llvm-project#229540 and #248573 (-import-critical-callees),
+  # cherry-picked onto 939349d63c9f; return to llvm/llvm-project once
+  # they are merged.
+  LLVM_REPO: vchuravy/llvm-project
+  LLVM_REF: 50bfd09c37eb7d191fedd0cef789e8a11ea58978
   ENZYME_REPO: EnzymeAD/Enzyme
-  ENZYME_REF: main
+  # ThinLTO (tools/build_options/linux_amd64_flang) needs the Enzyme
+  # registration registry and implicit shadows of EnzymeAD/Enzyme#3983
+  # (on #3979 and #3438), and the types of COMMON blocks in the ThinLTO
+  # backend (vc/thinlto-global-types, on #3983). Return to main once they
+  # are merged.
+  ENZYME_REF: vc/thinlto-global-types
 
 jobs:
   enzyme:
@@ -56,7 +68,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-          repository: llvm/llvm-project
+          repository: ${{ env.LLVM_REPO }}
           ref: ${{ env.LLVM_REF }}
           path: llvm-project
 
@@ -81,7 +93,7 @@ jobs:
         uses: wsmoses/gcp-cache@de1c6ace48843c74192d90af6117e5d131ebc21a # main
         with:
           path: ${{ env.BASE_DIR }}/llvm-install
-          key: mitgcm-llvm-flang-${{ env.LLVM_REF }}
+          key: mitgcm-llvm-flang-${{ env.LLVM_REPO }}-${{ env.LLVM_REF }}
           gcp-bucket: enzyme-ci-transient
           gcp-prefix: enzyme-mitgcm/
 

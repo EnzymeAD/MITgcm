@@ -1,7 +1,7 @@
 #include "AUTODIFF_OPTIONS.h"
 
 C     Custom reverse-mode rules for active file I/O, registered with
-C     Enzyme in enzyme_rules.c.
+C     Enzyme in enzyme_rules.h.
 C
 C     Enzyme calling convention for custom rules: every argument that
 C     is not a floating-point value is followed by its shadow, active
