@@ -4,8 +4,9 @@
 # several at a time.
 #
 # Usage: run_enzyme_tests.sh LIST [SHARD NSHARDS [JOBS]]
-# LIST has one experiment per line, "NAME [TOLERANCE [REFERENCE]]" (see
-# run_enzyme_test.sh); blank lines and lines starting with # are skipped.
+# LIST has one experiment per line, "NAME [TOLERANCE [REFERENCE [VARIANT]]]"
+# (see run_enzyme_test.sh; "-" keeps a field's default); blank lines and
+# lines starting with # are skipped.
 # A NAME starting with ! is expected to fail: its failure is reported as
 # XFAIL and does not fail the shard, while a pass (XPASS) does, so that the
 # ! is removed once the experiment is fixed.
@@ -28,15 +29,19 @@ logs=$(cd "$here/../.." && pwd)/verification/enzyme_logs
 exps=()
 tols=()
 refs=()
+vars=()
+labels=()
 xfails=()
 i=0
-while read -r name tol ref _ ; do
+while read -r name tol ref variant _ ; do
   case $name in ''|'#'*) continue ;; esac
   if (( i % nshards == shard )) ; then
     if [[ $name == '!'* ]] ; then xfails+=(1) ; name=${name#!} ; else xfails+=(0) ; fi
     exps+=("$name")
     tols+=("${tol:-}")
     refs+=("${ref:-}")
+    vars+=("${variant:-}")
+    labels+=("$name${variant:+.$variant}")
   fi
   i=$((i + 1))
 done < "$list"
@@ -46,29 +51,31 @@ if (( ${#exps[@]} == 0 )) ; then
   exit 0
 fi
 
-echo "shard $shard of $nshards: ${exps[*]} ($njobs at a time," \
+echo "shard $shard of $nshards: ${labels[*]} ($njobs at a time," \
   "$(nproc) cores, $(free -g | awk '/^Mem:/ { print $2 }') GB)"
 rm -rf "$logs"
 mkdir -p "$logs"
 
+# run_one LABEL EXPERIMENT TOLERANCE REFERENCE VARIANT
 run_one() {
-  local start=$SECONDS
-  "$here/run_enzyme_test.sh" "$1" ${2:+"$2"} ${3:+"$3"} > "$logs/$1.log" 2>&1
-  echo $? > "$logs/$1.status"
-  echo "$1 finished in $(( (SECONDS - start) / 60 )) min (exit $(cat "$logs/$1.status"))"
+  local start=$SECONDS label=$1
+  shift
+  "$here/run_enzyme_test.sh" "$@" > "$logs/$label.log" 2>&1
+  echo $? > "$logs/$label.status"
+  echo "$label finished in $(( (SECONDS - start) / 60 )) min (exit $(cat "$logs/$label.status"))"
 }
 
 for k in "${!exps[@]}" ; do
   while (( $(jobs -rp | wc -l) >= njobs )) ; do wait -n ; done
-  echo "starting ${exps[k]}"
-  run_one "${exps[k]}" "${tols[k]}" "${refs[k]}" &
+  echo "starting ${labels[k]}"
+  run_one "${labels[k]}" "${exps[k]}" "${tols[k]}" "${refs[k]}" "${vars[k]}" &
 done
 wait
 
 status=0
 summary=
-for k in "${!exps[@]}" ; do
-  e=${exps[k]}
+for k in "${!labels[@]}" ; do
+  e=${labels[k]}
   if [ "$(cat "$logs/$e.status" 2>/dev/null)" = 0 ] ; then r=PASSED ; else r=FAILED ; fi
   if (( xfails[k] )) ; then
     if [ $r = PASSED ] ; then r=XPASS ; status=1 ; else r=XFAIL ; fi

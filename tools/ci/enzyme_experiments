@@ -1,7 +1,9 @@
 # Verification experiments whose Enzyme adjoint the Enzyme workflow
 # (.github/workflows/enzyme.yml) checks against a reference gradient check.
-# One experiment per line: NAME [TOLERANCE [REFERENCE]]  (default tolerance
-# 1e-8; REFERENCE is the file in results/, default output_adm.txt from TAF).
+# One experiment per line: NAME [TOLERANCE [REFERENCE [VARIANT]]]  (default
+# tolerance 1e-8; REFERENCE is the file in results/, default output_adm.txt
+# from TAF; VARIANT runs input_enz.VARIANT against output_adm.VARIANT.txt;
+# "-" keeps a field's default)
 # A leading ! marks an experiment that is expected to fail.
 tutorial_tracer_adjsens
 tutorial_global_oce_optim
