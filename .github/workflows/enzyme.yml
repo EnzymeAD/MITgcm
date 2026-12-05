@@ -39,6 +39,12 @@ env:
   # backend (vc/thinlto-global-types, on #3983). Return to main once they
   # are merged.
   ENZYME_REF: vc/thinlto-global-types
+  # LLVM is built without assertions: they add ~50% to the ThinLTO
+  # backend that Enzyme differentiates (894 s vs 602 s for the
+  # tutorial_tracer_adjsens link on one machine). LLVM_ENABLE_DUMP keeps
+  # the dump() methods that Enzyme's MLIR passes call. Part of the cache keys,
+  # so that a change of LLVM build options rebuilds LLVM and Enzyme.
+  LLVM_BUILD: release-noassert
   # Experiments each test job builds at once. One ThinLTO link of an
   # adjoint takes ~16 min, almost all of it in the one backend that
   # Enzyme differentiates, and ~10 GB.
@@ -95,7 +101,7 @@ jobs:
       - name: Enzyme cache key
         id: key
         run: >-
-          echo "enzyme-key=mitgcm-enzyme-${LLVM_REF}-${{ steps.enzyme.outputs.commit }}"
+          echo "enzyme-key=mitgcm-enzyme-${LLVM_REF}-${LLVM_BUILD}-${{ steps.enzyme.outputs.commit }}"
           >> "$GITHUB_OUTPUT"
 
       - name: Cache LLVM
@@ -103,7 +109,7 @@ jobs:
         uses: wsmoses/gcp-cache@de1c6ace48843c74192d90af6117e5d131ebc21a # main
         with:
           path: ${{ env.BASE_DIR }}/llvm-install
-          key: mitgcm-llvm-flang-${{ env.LLVM_REPO }}-${{ env.LLVM_REF }}
+          key: mitgcm-llvm-flang-${{ env.LLVM_REPO }}-${{ env.LLVM_REF }}-${{ env.LLVM_BUILD }}
           gcp-bucket: enzyme-ci-transient
           gcp-prefix: enzyme-mitgcm/
 
@@ -113,7 +119,8 @@ jobs:
           cmake -S llvm-project/llvm -B llvm-build -GNinja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$LLVM_PREFIX" \
-            -DLLVM_ENABLE_ASSERTIONS=ON \
+            -DLLVM_ENABLE_ASSERTIONS=OFF \
+            -DLLVM_ENABLE_DUMP=ON \
             -DLLVM_ENABLE_PROJECTS="clang;mlir;flang;lld" \
             -DLLVM_ENABLE_RUNTIMES="flang-rt" \
             -DLLVM_TARGETS_TO_BUILD=X86 \
@@ -193,7 +200,7 @@ jobs:
         uses: wsmoses/gcp-cache@de1c6ace48843c74192d90af6117e5d131ebc21a # main
         with:
           path: ${{ env.BASE_DIR }}/llvm-install
-          key: mitgcm-llvm-flang-${{ env.LLVM_REPO }}-${{ env.LLVM_REF }}
+          key: mitgcm-llvm-flang-${{ env.LLVM_REPO }}-${{ env.LLVM_REF }}-${{ env.LLVM_BUILD }}
           gcp-bucket: enzyme-ci-transient
           gcp-prefix: enzyme-mitgcm/
           fail-on-cache-miss: true
