@@ -5,3 +5,4 @@
 tutorial_tracer_adjsens
 tutorial_global_oce_optim
 isomip 1e-8 output_tap_adj.txt
+lab_sea 1e-8 output_tap_adj.txt
