@@ -4,9 +4,10 @@
 # several at a time.
 #
 # Usage: run_enzyme_tests.sh LIST [SHARD NSHARDS [JOBS]]
-# LIST has one experiment per line, "NAME [TOLERANCE]"; blank lines and
-# lines starting with # are skipped. The shard takes the experiments whose
-# index i (counted from 0) has i % NSHARDS == SHARD, and runs up to JOBS
+# LIST has one experiment per line, "NAME [TOLERANCE [REFERENCE]]" (see
+# run_enzyme_test.sh); blank lines and lines starting with # are skipped.
+# The shard takes the experiments whose index i (counted from 0) has
+# i % NSHARDS == SHARD, and runs up to JOBS
 # (default 4) of them at once. Most of each Enzyme build is a single
 # ThinLTO backend (the module that Enzyme differentiates), which uses one
 # core, so several builds share one machine well.
@@ -23,12 +24,14 @@ logs=$(cd "$here/../.." && pwd)/verification/enzyme_logs
 
 exps=()
 tols=()
+refs=()
 i=0
-while read -r name tol _ ; do
+while read -r name tol ref _ ; do
   case $name in ''|'#'*) continue ;; esac
   if (( i % nshards == shard )) ; then
     exps+=("$name")
     tols+=("${tol:-}")
+    refs+=("${ref:-}")
   fi
   i=$((i + 1))
 done < "$list"
@@ -45,7 +48,7 @@ mkdir -p "$logs"
 
 run_one() {
   local start=$SECONDS
-  "$here/run_enzyme_test.sh" "$1" ${2:+"$2"} > "$logs/$1.log" 2>&1
+  "$here/run_enzyme_test.sh" "$1" ${2:+"$2"} ${3:+"$3"} > "$logs/$1.log" 2>&1
   echo $? > "$logs/$1.status"
   echo "$1 finished in $(( (SECONDS - start) / 60 )) min (exit $(cat "$logs/$1.status"))"
 }
@@ -53,7 +56,7 @@ run_one() {
 for k in "${!exps[@]}" ; do
   while (( $(jobs -rp | wc -l) >= njobs )) ; do wait -n ; done
   echo "starting ${exps[k]}"
-  run_one "${exps[k]}" "${tols[k]}" &
+  run_one "${exps[k]}" "${tols[k]}" "${refs[k]}" &
 done
 wait
 
