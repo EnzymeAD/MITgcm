@@ -69,6 +69,9 @@ CEOP
       IMPLICIT NONE
 #include "SIZE.h"
 #include "EEPARAMS.h"
+#ifdef ALLOW_AUTODIFF
+# include "AUTODIFF_PARAMS.h"
+#endif
       _RL  cg2d_b (1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
       _RL  dcg2d_b(1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
       _RL  cg2d_x (1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
@@ -85,6 +88,11 @@ CEOP
      O     firstResidual, minResidualSq, lastResidual,
      U     numIters, nIterMin,
      I     myThid )
+#if (defined ALLOW_AUTODIFF && (defined NONLIN_FRSURF || defined ALLOW_DEPTH_CONTROL))
+C     the matrix adjoint needs the solution of the forward solve
+      IF ( cg2dFullAdjoint ) CALL ENZ_TAPE_PUSH_BYTES( cg2d_x,
+     &     (sNx+2*OLx)*(sNy+2*OLy)*nSx*nSy*(STORAGE_SIZE(cg2d_x)/8) )
+#endif
 
       RETURN
       END
@@ -108,6 +116,9 @@ CEOP
 #include "EEPARAMS.h"
 #include "PARAMS.h"
 #include "CG2D.h"
+#ifdef ALLOW_AUTODIFF
+# include "AUTODIFF_PARAMS.h"
+#endif
       _RL  cg2d_b (1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
       _RL  dcg2d_b(1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
       _RL  cg2d_x (1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
@@ -132,6 +143,23 @@ C     right-hand side and solution of the adjoint solve
       _RL  res1, resMin, resLast
       INTEGER nIt, nMin
       INTEGER i, j, bi, bj
+#if (defined ALLOW_AUTODIFF && (defined NONLIN_FRSURF || defined ALLOW_DEPTH_CONTROL))
+C     Enzyme's shadow of COMMON /CG2D_I_RS/ (CG2D.h), the adjoint of
+C     the matrix: a common symbol that the link merges with the one
+C     Enzyme emits, as TAF's /ADCG2D_I_RS/ in CG2D_MAD
+      _RS aW2d_ad(1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
+      _RS aS2d_ad(1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
+      _RS aC2d_ad(1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
+      _RS pW_ad  (1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
+      _RS pS_ad  (1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
+      _RS pC_ad  (1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
+      COMMON /ENZ_ADCG2D_I_RS/
+     &     aW2d_ad, aS2d_ad, aC2d_ad, pW_ad, pS_ad, pC_ad
+      BIND(C, NAME='cg2d_i_rs__shadow') :: /ENZ_ADCG2D_I_RS/
+C     solution of the forward solve
+      _RL  fwdX(1-OLx:sNx+OLx,1-OLy:sNy+OLy,nSx,nSy)
+      _RL  recip_cg2dNorm
+#endif
 
       DO bj = 1, nSy
        DO bi = 1, nSx
@@ -151,6 +179,15 @@ C     right-hand side and solution of the adjoint solve
       ENDDO
       sNorm = cg2dNorm
       sTol  = cg2dTolerance_sq
+#if (defined ALLOW_AUTODIFF && (defined NONLIN_FRSURF || defined ALLOW_DEPTH_CONTROL))
+      IF ( cg2dFullAdjoint ) THEN
+       CALL ENZ_TAPE_POP_BYTES( fwdX,
+     &      (sNx+2*OLx)*(sNy+2*OLy)*nSx*nSy*(STORAGE_SIZE(fwdX)/8) )
+C     CG2D leaves the overlaps of its solution stale (SOLVE_FOR_PRESSURE
+C     exchanges it after the call)
+       CALL EXCH_XY_RL( fwdX, myThid )
+      ENDIF
+#endif
       CALL ENZ_CG2D_TAPE( .FALSE. )
 
 C     as SOLVE_FOR_PRESSURE sets them for the forward solve
@@ -161,6 +198,40 @@ C     as SOLVE_FOR_PRESSURE sets them for the forward solve
      O     res1, resMin, resLast,
      U     nIt, nMin,
      I     myThid )
+
+#if (defined ALLOW_AUTODIFF && (defined NONLIN_FRSURF || defined ALLOW_DEPTH_CONTROL))
+C     adjoint of the matrix, as CG2D_MAD: dA = dA - s x^T / cg2dNorm
+      IF ( cg2dFullAdjoint ) THEN
+       recip_cg2dNorm = 1. _d 0
+       IF ( cg2dNorm .NE. 0. _d 0 ) recip_cg2dNorm = 1. _d 0 / cg2dNorm
+       DO bj = 1, nSy
+        DO bi = 1, nSx
+         DO j = 1, sNy
+          DO i = 1, sNx
+           aC2d_ad(i,j,bi,bj)   = aC2d_ad(i,j,bi,bj)
+     &          - sol(i,j,bi,bj) * fwdX(i,j,bi,bj)
+     &          * recip_cg2dNorm
+           aW2d_ad(i,  j,bi,bj) = aW2d_ad(i,j,bi,bj)
+     &          - sol(i,j,bi,bj) * fwdX(i-1,j,bi,bj)
+     &          * recip_cg2dNorm
+           aW2d_ad(i+1,j,bi,bj) = aW2d_ad(i+1,j,bi,bj)
+     &          - sol(i,j,bi,bj) * fwdX(i+1,j,bi,bj)
+     &          * recip_cg2dNorm
+           aS2d_ad(i,j,  bi,bj) = aS2d_ad(i,j,bi,bj)
+     &          - sol(i,j,bi,bj) * fwdX(i,j-1,bi,bj)
+     &          * recip_cg2dNorm
+           aS2d_ad(i,j+1,bi,bj) = aS2d_ad(i,j+1,bi,bj)
+     &          - sol(i,j,bi,bj) * fwdX(i,j+1,bi,bj)
+     &          * recip_cg2dNorm
+           pW_ad(i,j,bi,bj) = 0. _d 0
+           pS_ad(i,j,bi,bj) = 0. _d 0
+           pC_ad(i,j,bi,bj) = 0. _d 0
+          ENDDO
+         ENDDO
+        ENDDO
+       ENDDO
+      ENDIF
+#endif
 
       DO bj = 1, nSy
        DO bi = 1, nSx
