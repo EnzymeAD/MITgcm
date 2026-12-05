@@ -3,27 +3,37 @@
 # Build and run the Enzyme adjoint (code_enz, input_enz) of a verification
 # experiment, and compare its gradient check with a reference adjoint's.
 #
-# Usage: run_enzyme_test.sh EXPERIMENT [TOLERANCE [REFERENCE]]
+# Usage: run_enzyme_test.sh EXPERIMENT [TOLERANCE [REFERENCE [VARIANT]]]
 # Needs FC/CC (LLVM flang and clang) and ENZYME_PREFIX in the environment.
 # TOLERANCE is the largest relative difference allowed between the Enzyme
 # and the reference adjoint gradients (default 1e-8). REFERENCE is the
 # output file in the experiment's results/ to compare with (default
 # output_adm.txt, the TAF adjoint; e.g. output_tap_adj.txt for Tapenade's).
+# VARIANT runs the input set input_enz.VARIANT instead of input_enz, in
+# build_enz.VARIANT and run_enz.VARIANT, and its default REFERENCE is
+# output_adm.VARIANT.txt. An empty or "-" argument keeps the default.
 
 set -euo pipefail
 
 exp=$1
-tol=${2:-1e-8}
-ref=${3:-output_adm.txt}
+tol=${2:--}
+ref=${3:--}
+variant=${4:--}
+[ "$tol" = - ] && tol=1e-8
+sfx=
+[ "$variant" = - ] || sfx=.$variant
+[ "$ref" = - ] && ref=output_adm$sfx.txt
 root=$(cd "$(dirname "$0")/../.." && pwd)
 dir=$root/verification/$exp
 
 : "${ENZYME_PREFIX:?set ENZYME_PREFIX to the Enzyme install}"
 
-rm -rf "$dir/build_enz" "$dir/run_enz"
-mkdir -p "$dir/build_enz" "$dir/run_enz"
+build=$dir/build_enz$sfx
+run=$dir/run_enz$sfx
+rm -rf "$build" "$run"
+mkdir -p "$build" "$run"
 
-cd "$dir/build_enz"
+cd "$build"
 # experiments whose preprocessed source extends beyond column 72
 # (bottom_ctrl_5x5) say so in build/genmake_local; take only that setting
 grep -s "^USE_EXTENDED_SRC=" "$dir/build/genmake_local" > genmake_local || true
@@ -32,10 +42,10 @@ grep -s "^USE_EXTENDED_SRC=" "$dir/build/genmake_local" > genmake_local || true
 make depend
 make -j"$(nproc)" enz_adj
 
-cd "$dir/run_enz"
-cp -r ../input_enz/* .
+cd "$run"
+cp -r "../input_enz$sfx"/* .
 if test -x prepare_run ; then ./prepare_run ; fi
-ln -sf ../build_enz/mitgcmuv_enz_adj .
+ln -sf "$build/mitgcmuv_enz_adj" .
 # flang keeps large local arrays on the stack (isomip needs more than 8 MB).
 # Use a large finite limit and log it: the run still crashed on the CI
 # runners even after "ulimit -s unlimited".
