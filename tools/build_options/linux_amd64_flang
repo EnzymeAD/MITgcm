@@ -162,6 +162,12 @@ if test "x$ENZYME_PREFIX" != x ; then
   #- the model state lives in COMMON blocks, which Enzyme treats as inactive
   #  unless global activity analysis is on
   LIBS="$LIBS -Wl,-mllvm,-enzyme-global-activity=1"
+  #- a routine's tape holds every value its forward sweep caches, including
+  #  the tapes of its callees, so forward_step's has thousands of fields.
+  #  Returned as one struct value it makes SCCP quadratic and instruction
+  #  selection run out of memory (lab_sea: 36 min, 78 GB); tapes with more
+  #  than 128 fields go to the heap instead (lab_sea: 4.4 min, 1.7 GB)
+  LIBS="$LIBS -Wl,-mllvm,-enzyme-max-tape-fields=128"
   #- llvm-nm of flang's LLVM, which genmake2 -enzyme uses to list the
   #  routines that the build defines
   LLVM_NM=`dirname \`command -v $FC\``/llvm-nm
