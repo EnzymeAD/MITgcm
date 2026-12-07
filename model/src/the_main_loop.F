@@ -612,13 +612,26 @@ C--         choice of the 3-tupel ( nchklev_1, nchklev_2, nchklev_3 ).
 
 # else /* ALLOW_TAMC_CHECKPOINTING  undefined */
 C++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+#  ifdef ALLOW_ENZYME_TIME_LOOP_RULE
+C--   Enzyme adjoint: the time loop as ENZ_CKPT_TIME_LOOP (pkg/enzyme),
+C     a loop over ENZ_TIME_STEP, which does the loop body below, with a
+C     custom derivative that checkpoints it.
+      CALL ENZ_CKPT_TIME_LOOP( nTimeSteps, myThid )
+C     as FORWARD_STEP of the last step leaves them
+      nIter0 = NINT( (startTime-baseTime)/deltaTClock )
+      iloop  = nTimeSteps
+      myIter = nIter0 + nTimeSteps
+      myTime = startTime + deltaTClock*nTimeSteps
+#  else
       DO iloop = 1, nTimeSteps
+#  endif
 # endif /* ALLOW_TAMC_CHECKPOINTING */
 #else /* ALLOW_AUTODIFF undefined */
       DO iloop = 1, nTimeSteps
 #endif /* ALLOW_AUTODIFF */
 
 C--     >>> Loop body start <<<
+#ifndef ALLOW_ENZYME_TIME_LOOP_RULE
 
 #ifdef ALLOW_AUTODIFF
        nIter0 = NINT( (startTime-baseTime)/deltaTClock )
@@ -681,6 +694,7 @@ C     PDAF analysis step
        CALL TIMER_STOP ('ASSIMILATE_PDAF     [THE_MAIN_LOOP]', myThid)
 #endif
 
+#endif /* ALLOW_ENZYME_TIME_LOOP_RULE */
 C--     >>> Loop body end <<<
 #if ( defined ALLOW_AUTODIFF && defined ALLOW_TAMC_CHECKPOINTING )
             endif
@@ -696,7 +710,9 @@ C--     >>> Loop body end <<<
       enddo
 # endif
 #else /* ndef ALLOW_AUTODIFF or ndef ALLOW_TAMC_CHECKPOINTING */
+# ifndef ALLOW_ENZYME_TIME_LOOP_RULE
       ENDDO
+# endif
 #endif /* ALLOW_AUTODIFF & ALLOW_TAMC_CHECKPOINTING */
 
 C     >>>>>>>>>>>>>>>>>>>>>>>>>>>   LOOP   <<<<<<<<<<<<<<<<<<<<<<<<<<<<
