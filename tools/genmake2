@@ -3626,6 +3626,7 @@ enzyme_registrations.c: \$(OBJFILES) \$(AD_FLOW_FILES) enzyme_rules.h enzyme_ina
 	@echo '#include "enzyme_rules.h"' > \$@
 	@echo '#include "enzyme_inactive.h"' >> \$@
 	$BASH\$(TOOLSDIR)/enzyme_inactive_from_flow \$(LLVM_NM) \$(AD_FLOW_FILES) \$(OBJFILES) >> \$@
+	$BASH\$(TOOLSDIR)/enzyme_ckpt_regions \$(LLVM_NM) \$(OBJFILES) >> \$@
 
 \$(EXE_ENZ_ADJ): \$(SPECIAL_FILES) \$(F90_SRC_FILES) \$(F77_SRC_FILES) \$(C_SRC_FILES) \$(H_SRC_FILES) \$(OBJFILES) \$(EMBEDDED_FILES) enzyme_registrations.o
 	@echo Creating \$@ ...
