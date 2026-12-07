@@ -6,7 +6,9 @@ name: Enzyme
 # FlangEnzyme (and FlangEnzyme-<v>.cfg, which also loads Enzyme into
 # lld for -flto), and FlangEnzymeMLIR, which FlangEnzyme loads to carry the
 # Fortran types of FIR to Enzyme's type analysis, and runs Enzyme's FIR
-# type-annotation tests. The installs go to the GCP cache, and the test
+# type-annotation tests, and netcdf-fortran with that flang (for the
+# experiments that need NetCDF, see tools/ci/run_enzyme_test.sh). The
+# installs go to the GCP cache, and the test
 # jobs build and check the MITgcm adjoints (pkg/enzyme, ThinLTO) of the
 # experiments in tools/ci/enzyme_experiments, split into shards.
 
@@ -49,6 +51,9 @@ env:
   # adjoint takes ~16 min, almost all of it in the one backend that
   # Enzyme differentiates, and ~10 GB.
   ENZYME_TEST_JOBS: 4
+  # netcdf-fortran built with the flang above (Fortran libraries are
+  # compiler specific); netcdf-c is Ubuntu's libnetcdf-dev.
+  NETCDF_FORTRAN_REF: v4.6.4
 
 jobs:
   toolchain:
@@ -66,7 +71,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends git ca-certificates \
             binutils ninja-build gcc g++ python3 python3-pip make perl \
-            zlib1g-dev
+            zlib1g-dev libnetcdf-dev
           # LLVM needs CMake >= 3.31, newer than Ubuntu 24.04's.
           pip3 install --break-system-packages lit 'cmake>=3.31,<4'
           cmake --version
@@ -95,6 +100,7 @@ jobs:
           echo "BASE_DIR=${GITHUB_WORKSPACE}" >> "$GITHUB_ENV"
           echo "LLVM_PREFIX=${GITHUB_WORKSPACE}/llvm-install" >> "$GITHUB_ENV"
           echo "ENZYME_PREFIX=${GITHUB_WORKSPACE}/enzyme-install" >> "$GITHUB_ENV"
+          echo "NETCDF_PREFIX=${GITHUB_WORKSPACE}/netcdf-install" >> "$GITHUB_ENV"
 
       # The test jobs restore this exact Enzyme install, so a later push to
       # ENZYME_REF during the run does not mix two Enzymes.
@@ -132,6 +138,39 @@ jobs:
             -DLLVM_OPTIMIZED_TABLEGEN=ON
           ninja -C llvm-build install
           rm -rf llvm-build
+
+      - name: Cache netcdf-fortran
+        id: cache-netcdf
+        uses: wsmoses/gcp-cache@de1c6ace48843c74192d90af6117e5d131ebc21a # main
+        with:
+          path: ${{ env.BASE_DIR }}/netcdf-install
+          key: mitgcm-netcdf-fortran-${{ env.NETCDF_FORTRAN_REF }}-${{ env.LLVM_REPO }}-${{ env.LLVM_REF }}-${{ env.LLVM_BUILD }}
+          gcp-bucket: enzyme-ci-transient
+          gcp-prefix: enzyme-mitgcm/
+
+      - name: Checkout netcdf-fortran
+        if: steps.cache-netcdf.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          repository: Unidata/netcdf-fortran
+          ref: ${{ env.NETCDF_FORTRAN_REF }}
+          path: netcdf-fortran
+
+      # Static, so that the MITgcm executables need no rpath to it; they
+      # link Ubuntu's shared libnetcdf.
+      - name: Build netcdf-fortran
+        if: steps.cache-netcdf.outputs.cache-hit != 'true'
+        working-directory: netcdf-fortran
+        run: |
+          ./configure --prefix="$NETCDF_PREFIX" --disable-shared \
+            --disable-doxygen \
+            CC="$LLVM_PREFIX/bin/clang" FC="$LLVM_PREFIX/bin/flang" \
+            F77="$LLVM_PREFIX/bin/flang" \
+            CFLAGS="-O2 -fPIC" FCFLAGS="-O2 -fPIC" FFLAGS="-O2 -fPIC"
+          make -j"$(nproc)"
+          make install
+          ls "$NETCDF_PREFIX/include/netcdf.inc" "$NETCDF_PREFIX/lib/libnetcdff.a"
 
       # Saved (post step) only when the job succeeds, so an Enzyme whose
       # FIR tests fail is not reused.
@@ -182,7 +221,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends git ca-certificates \
-            binutils gcc g++ make perl procps zlib1g-dev
+            binutils gcc g++ make perl procps zlib1g-dev libnetcdf-dev
 
       - name: Checkout MITgcm
         uses: actions/checkout@v4
@@ -195,6 +234,7 @@ jobs:
           echo "BASE_DIR=${GITHUB_WORKSPACE}" >> "$GITHUB_ENV"
           echo "LLVM_PREFIX=${GITHUB_WORKSPACE}/llvm-install" >> "$GITHUB_ENV"
           echo "ENZYME_PREFIX=${GITHUB_WORKSPACE}/enzyme-install" >> "$GITHUB_ENV"
+          echo "ENZYME_NETCDF_ROOT=${GITHUB_WORKSPACE}/netcdf-install" >> "$GITHUB_ENV"
 
       - name: Restore LLVM
         uses: wsmoses/gcp-cache@de1c6ace48843c74192d90af6117e5d131ebc21a # main
@@ -210,6 +250,15 @@ jobs:
         with:
           path: ${{ env.BASE_DIR }}/enzyme-install
           key: ${{ needs.toolchain.outputs.enzyme-key }}
+          gcp-bucket: enzyme-ci-transient
+          gcp-prefix: enzyme-mitgcm/
+          fail-on-cache-miss: true
+
+      - name: Restore netcdf-fortran
+        uses: wsmoses/gcp-cache@de1c6ace48843c74192d90af6117e5d131ebc21a # main
+        with:
+          path: ${{ env.BASE_DIR }}/netcdf-install
+          key: mitgcm-netcdf-fortran-${{ env.NETCDF_FORTRAN_REF }}-${{ env.LLVM_REPO }}-${{ env.LLVM_REF }}-${{ env.LLVM_BUILD }}
           gcp-bucket: enzyme-ci-transient
           gcp-prefix: enzyme-mitgcm/
           fail-on-cache-miss: true
