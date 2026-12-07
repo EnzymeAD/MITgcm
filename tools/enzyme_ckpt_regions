@@ -33,10 +33,14 @@ done | awk '$2 > max[$1] { max[$1] = $2 }
             END { for (b in max) print b, max[b], al[b] }' |
   sort | grep -v '^enzyme_' > enzyme_ckpt_regions.list
 
+ADFAK=`cd \`dirname $0\`/TAP_support/ADFirstAidKit && pwd`
+
 cat <<EOC
 
 /* Checkpointed time loop (pkg/enzyme/enzyme_ckpt.c), by tools/enzyme_ckpt_regions */
 #include <stdint.h>
+/* the binomial schedule (ENZYME_CKPT=binomial) */
+#include "$ADFAK/adBinomial.c"
 void FC_NAMEMANGLE(enz_ckpt_time_loop)(void *, void *);
 void FC_NAMEMANGLE(enz_ckpt_time_loop_fwd)(void *, void *, void *, void *);
 void FC_NAMEMANGLE(enz_ckpt_time_loop_rev)(void *, void *, void *, void *);
