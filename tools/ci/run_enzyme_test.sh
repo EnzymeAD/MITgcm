@@ -5,6 +5,8 @@
 #
 # Usage: run_enzyme_test.sh EXPERIMENT [TOLERANCE [REFERENCE [VARIANT]]]
 # Needs FC/CC (LLVM flang and clang) and ENZYME_PREFIX in the environment.
+# ENZYME_NETCDF_ROOT, if set, is a NetCDF install (netcdf-fortran built
+# with that flang) for the experiments that need NetCDF, see below.
 # TOLERANCE is the largest relative difference allowed between the Enzyme
 # and the reference adjoint gradients (default 1e-8). REFERENCE is the
 # output file in the experiment's results/ to compare with (default
@@ -32,6 +34,16 @@ build=$dir/build_enz$sfx
 run=$dir/run_enz$sfx
 rm -rf "$build" "$run"
 mkdir -p "$build" "$run"
+
+# pkg/profiles and pkg/obsfit need NetCDF (genmake2 drops them without it).
+# Only experiments that compile one of them get NETCDF_ROOT, so that the
+# others keep building without NetCDF, and so without pkg/mnc.
+if test -n "${ENZYME_NETCDF_ROOT:-}" \
+   && grep -Eqs '^[[:space:]]*(profiles|obsfit)[[:space:]]*$' \
+        "$dir/code_enz/packages.conf" ; then
+  export NETCDF_ROOT=$ENZYME_NETCDF_ROOT
+  echo "NetCDF for $exp: $NETCDF_ROOT"
+fi
 
 cd "$build"
 # experiments whose preprocessed source extends beyond column 72
