@@ -49,8 +49,9 @@ env:
   LLVM_BUILD: release-noassert
   # Experiments each test job builds at once. One ThinLTO link of an
   # adjoint takes ~16 min, almost all of it in the one backend that
-  # Enzyme differentiates, and ~10 GB.
-  ENZYME_TEST_JOBS: 4
+  # Enzyme differentiates, and ~10 GB, but lab_sea peaks far higher. With 4
+  # at a time, shards 0 and 1 lost their runners mid-test.
+  ENZYME_TEST_JOBS: 2
   # netcdf-fortran built with the flang above (Fortran libraries are
   # compiler specific); netcdf-c is Ubuntu's libnetcdf-dev.
   NETCDF_FORTRAN_REF: v4.6.4
