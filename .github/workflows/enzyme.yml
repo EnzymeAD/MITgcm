@@ -40,9 +40,8 @@ env:
   # registration registry and implicit shadows of EnzymeAD/Enzyme#3983
   # (on #3979 and #3438), and the types of COMMON blocks in the ThinLTO
   # backend (vc/thinlto-global-types, on #3983). Return to main once they
-  # are merged. vc/perf-study adds the cache reductions #4013, #4001 and
-  # #4008 on top of vc/thinlto-global-types for the performance study.
-  ENZYME_REF: vc/perf-study
+  # are merged.
+  ENZYME_REF: vc/thinlto-global-types
   # LLVM is built without assertions: they add ~50% to the ThinLTO
   # backend that Enzyme differentiates (894 s vs 602 s for the
   # tutorial_tracer_adjsens link on one machine). LLVM_ENABLE_DUMP keeps
