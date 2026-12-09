@@ -30,10 +30,11 @@ env:
   # Keep in sync with EnzymeAD/Enzyme .github/workflows/enzyme-mlir.yml.
   # ThinLTO imports the call tree of the differentiated code with
   # llvm/llvm-project#229540 and #248573 (-import-critical-callees),
-  # cherry-picked onto 939349d63c9f; return to llvm/llvm-project once
-  # they are merged.
+  # cherry-picked onto ab81f6f7b102 (branch vc/enzyme-ci-thinlto-imports-ab81f6f7);
+  # return to llvm/llvm-project once they are merged. Enzyme main needs
+  # LLVM at or after d97c4a496eea (EnzymeAD/Enzyme#3985).
   LLVM_REPO: vchuravy/llvm-project
-  LLVM_REF: 50bfd09c37eb7d191fedd0cef789e8a11ea58978
+  LLVM_REF: 4833d6de9c3433ac5107697808264a69ccb70057
   ENZYME_REPO: EnzymeAD/Enzyme
   # ThinLTO (tools/build_options/linux_amd64_flang) needs the Enzyme
   # registration registry and implicit shadows of EnzymeAD/Enzyme#3983
