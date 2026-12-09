@@ -138,4 +138,12 @@ __attribute__((used)) void *__enzyme_register_gradient_active_write_profile[3] =
     (void *)FC_NAMEMANGLE(enz_active_write_profile_fwd),
     (void *)FC_NAMEMANGLE(enz_active_write_profile_rev),
 };
+
+/* PROFILES_MAKE_NCFILE (inactive, from profiles.flow) writes the
+ * model-equivalent NetCDF files. The memory that its NetCDF and Fortran I/O
+ * calls allocate does not escape to its caller, so Enzyme need not
+ * differentiate it to manage that memory. */
+void FC_NAMEMANGLE(profiles_make_ncfile)();
+__attribute__((used)) void *__enzyme_no_escaping_allocation_profiles_make_ncfile =
+    (void *)FC_NAMEMANGLE(profiles_make_ncfile);
 #endif /* ALLOW_PROFILES */
