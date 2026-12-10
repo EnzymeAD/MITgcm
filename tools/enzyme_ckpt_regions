@@ -9,7 +9,13 @@
 # Prints nothing unless an object calls ENZ_CKPT_TIME_LOOP. Then it
 # registers the loop's custom derivative and lists every Fortran COMMON
 # block of the build (flang: @name_ = common global [N x i8], N the largest
-# size over all objects) as the snapshot of a time step.
+# size over all objects) as the snapshot of a time step, except:
+#   enzyme_*  pkg/enzyme's own blocks;
+#   mnc_*     pkg/mnc's tables of the NetCDF files it has created and the
+#             variables it has defined in them (MNC_COMMON.h). The files
+#             are not part of the snapshot, so the tables must not roll
+#             back with it: MNC would define a variable again in a file
+#             that already has it and stop.
 
 set -e
 LLVM_NM=$1
@@ -31,7 +37,7 @@ for obj in "$@" ; do
 done | awk '$2 > max[$1] { max[$1] = $2 }
             !($1 in al) || $3 < al[$1] { al[$1] = $3 }
             END { for (b in max) print b, max[b], al[b] }' |
-  sort | grep -v '^enzyme_' > enzyme_ckpt_regions.list
+  sort | grep -v -e '^enzyme_' -e '^mnc_' > enzyme_ckpt_regions.list
 
 ADFAK=`cd \`dirname $0\`/TAP_support/ADFirstAidKit && pwd`
 
