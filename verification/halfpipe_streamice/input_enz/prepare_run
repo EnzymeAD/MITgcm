@@ -1,0 +1,19 @@
+#! /usr/bin/env bash
+
+#- Enzyme adjoint: same parameter and data files as the TAF adjoint
+#- (input_ad, then input). Link them here; a file that already exists
+#- is kept, so input_ad wins over input.
+for fromDir in ../input_ad ../input ; do
+  if test -d $fromDir ; then
+    lnkList='files:'
+    for xx in `( cd $fromDir ; ls -1 | grep -v '^prepare_run$' )` ; do
+      if test ! -r $xx ; then
+        lnkList=${lnkList}" "$xx
+        ln -sf ${fromDir}/$xx .
+      fi
+    done
+    echo ' link' $lnkList "from dir:" $fromDir
+  else
+    echo " Error:" $fromDir "not a directory"
+  fi
+done
