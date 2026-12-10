@@ -91,12 +91,22 @@ static void save(void *buf) {
     off += reg_bytes[i];
   }
 }
+/* Restores happen in the reverse pass only, after COST_FINAL has called
+ * TURNOFF_MODEL_IO to switch off the model output for the recomputations
+ * (as with TAF and Tapenade). The snapshot holds the output frequencies and
+ * flags of the forward run (PARAMS.h and the packages' parameters), so a
+ * restore switches the output on again: switch it off again, or recomputed
+ * steps would write their output a second time. */
+extern void turnoff_model_io_(int *seqFlag, int *myThid);
+static int io_thid = 1;
 static void load(const void *buf) {
   int64_t i, off = 0;
+  int seqFlag = 0;
   for (i = 0; i < nreg; i++) {
     memcpy(reg_ptr[i], (const char *)buf + off, reg_bytes[i]);
     off += reg_bytes[i];
   }
+  turnoff_model_io_(&seqFlag, &io_thid);
 }
 
 /* CALL ENZ_CKPT_SETUP() */
@@ -225,6 +235,7 @@ void enz_ckpt_time_loop_rev_(int *nTimeSteps, int *dnTimeSteps, int *myThid,
   int64_t i;
   (void)nTimeSteps; (void)dnTimeSteps; (void)dmyThid;
   if (!pending_turn) return; /* no steps */
+  io_thid = *myThid;
   save(buffer(&final));
   load(last);
   adjoint_step(pending_turn, myThid);
