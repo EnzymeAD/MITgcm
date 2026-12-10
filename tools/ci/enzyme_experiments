@@ -24,3 +24,9 @@ obcs_ctrl
 tutorial_global_oce_biogeo
 # bling: the Enzyme gradient matches Tapenade's to 1e-7 and TAF's to 7.5e-7.
 global_oce_biogeo_bling 1e-6
+# halfpipe_streamice: Enzyme differentiates through the STREAMICE solver
+# iterations, as TAF does (no fixed-point adjoint). The solvers stop at a
+# 1e-6 tolerance, so the gradient moves with round-off: Enzyme matches its own
+# finite differences to 7e-6 and TAF's adjoint to 5.1e-4 (TAF matches its own
+# finite differences only to 5.2e-4).
+halfpipe_streamice 1e-3
