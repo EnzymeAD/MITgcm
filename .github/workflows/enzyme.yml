@@ -36,12 +36,10 @@ env:
   LLVM_REPO: vchuravy/llvm-project
   LLVM_REF: 4833d6de9c3433ac5107697808264a69ccb70057
   ENZYME_REPO: EnzymeAD/Enzyme
-  # ThinLTO (tools/build_options/linux_amd64_flang) needs the Enzyme
-  # registration registry and implicit shadows of EnzymeAD/Enzyme#3983
-  # (on #3979 and #3438), and the types of COMMON blocks in the ThinLTO
-  # backend (vc/thinlto-global-types, on #3983). Return to main once they
-  # are merged.
-  ENZYME_REF: vc/thinlto-global-types
+  # ThinLTO (tools/build_options/linux_amd64_flang) needs the registration
+  # registry, implicit shadows and COMMON block types of EnzymeAD/Enzyme
+  # #3979, #3983 and #3984, all on main.
+  ENZYME_REF: main
   # LLVM is built without assertions: they add ~50% to the ThinLTO
   # backend that Enzyme differentiates (894 s vs 602 s for the
   # tutorial_tracer_adjsens link on one machine). LLVM_ENABLE_DUMP keeps
