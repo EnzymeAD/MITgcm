@@ -145,14 +145,14 @@ if test "x$ENZYME_PREFIX" != x ; then
     ENZYME_V=`basename $ENZYME_CFG .cfg | sed 's/^FlangEnzyme-//'`
     CFLAGS="-O1 -flto=thin -fpass-plugin=$ENZYME_PREFIX/lib/ClangEnzyme-$ENZYME_V.so"
     #- import every routine that the differentiated code calls, however
-    #  large, into that backend only: Enzyme marks those calls critical,
-    #  and with -import-critical-callees the callees of an imported
-    #  routine are critical too (needs llvm/llvm-project#229540 and
-    #  #248573; with an LLVM without them use
-    #  -Wl,-mllvm,-import-instr-limit=1000000, which raises the limit
-    #  for every object)
-    LIBS="$LIBS -Wl,-mllvm,-import-critical-callees"
-    LIBS="$LIBS -Wl,-mllvm,-import-critical-multiplier=10000"
+    #  large: llvm/llvm-project#229540 (-import-critical-noinline) is on
+    #  LLVM main, while #248573 (-import-critical-callees) is still open,
+    #  so raise -import-instr-limit globally until #248573 lands (then
+    #  switch back to -import-critical-callees and
+    #  -import-critical-multiplier=10000 to restrict imports to the
+    #  backend that differentiates)
+    LIBS="$LIBS -Wl,-mllvm,-import-instr-limit=1000000"
+    LIBS="$LIBS -Wl,-mllvm,-import-critical-noinline"
     #- the ThinLTO backend re-optimizes cg2d.f at -O3 into a loop with
     #  thousands of memory accesses, and LoopLoadElimination then runs for
     #  hours; a lower unroll threshold avoids that loop

@@ -1,8 +1,7 @@
 name: Enzyme
 
-# Builds LLVM (clang, flang with plugin support, mlir, lld) at the commit
-# Enzyme's own MLIR CI pins (plus two ThinLTO import fixes, see
-# LLVM_REPO), and Enzyme with its flang plugins: the pass plugin
+# Builds LLVM (clang, flang with plugin support, mlir, lld) from upstream
+# llvm/llvm-project main, and Enzyme with its flang plugins: the pass plugin
 # FlangEnzyme (and FlangEnzyme-<v>.cfg, which also loads Enzyme into
 # lld for -flto), and FlangEnzymeMLIR, which FlangEnzyme loads to carry the
 # Fortran types of FIR to Enzyme's type analysis, and runs Enzyme's FIR
@@ -27,14 +26,11 @@ permissions:
   contents: read
 
 env:
-  # Keep in sync with EnzymeAD/Enzyme .github/workflows/enzyme-mlir.yml.
-  # ThinLTO imports the call tree of the differentiated code with
-  # llvm/llvm-project#229540 and #248573 (-import-critical-callees),
-  # cherry-picked onto ab81f6f7b102 (branch vc/enzyme-ci-thinlto-imports-ab81f6f7);
-  # return to llvm/llvm-project once they are merged. Enzyme main needs
-  # LLVM at or after d97c4a496eea (EnzymeAD/Enzyme#3985).
-  LLVM_REPO: vchuravy/llvm-project
-  LLVM_REF: 4833d6de9c3433ac5107697808264a69ccb70057
+  # Upstream llvm/llvm-project main (includes llvm/llvm-project#229540
+  # -import-critical-noinline, merged at bd7aee8ec113). Keep in sync with
+  # EnzymeAD/Enzyme .github/workflows/enzyme-mlir.yml as LLVM advances.
+  LLVM_REPO: llvm/llvm-project
+  LLVM_REF: 53a92df3764b224f407700c92446b0d6fb72e2b6
   ENZYME_REPO: EnzymeAD/Enzyme
   # ThinLTO (tools/build_options/linux_amd64_flang) needs the registration
   # registry, implicit shadows and COMMON block types of EnzymeAD/Enzyme
